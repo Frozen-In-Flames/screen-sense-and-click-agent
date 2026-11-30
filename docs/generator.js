@@ -146,6 +146,10 @@ const VERBS = new Set([
   "turns", "layer", "ride", "tames", "lifts", "places", "sketch", "learns",
   "captures", "ducks", "hits", "chop", "carve", "strips", "treat", "hang",
   "raise", "pull", "passes", "reaches", "polish", "balance",
+  /* Goal verbs for the goal-graph parse on the demo page (the Python
+   * pipeline tags these as verbs; absent from all three corpora as
+   * verbs, and "open" is absent from the corpora entirely). */
+  "open", "click",
   "rewards", "amend", "lean", "holds", "warm", "drain", "prune", "push",
   "move", "delivers", "break", "list", "harden", "cluster", "fills",
   "find", "shield"
@@ -168,7 +172,7 @@ const NOUNS = new Set([
   "producers", "drum", "synthesizers", "loops", "vocal", "faders", "console",
   "compressor", "compression", "peaks", "passages", "listener", "reverb",
   "hall", "plate", "room", "songwriters", "chord", "progressions", "piano",
-  "band", "parts", "drummers", "grooves", "click", "studio", "studios",
+  "band", "parts", "drummers", "grooves", "studio", "studios",
   "mix", "bass", "kick", "sampler", "samples", "hooks", "grid", "pads",
   "microphone", "breath", "detail", "performance", "automation", "curves",
   "chorus", "verse", "instrument", "equalization", "bridge", "drums",

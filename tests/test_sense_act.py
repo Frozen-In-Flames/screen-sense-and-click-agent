@@ -50,6 +50,30 @@ def save_temp(image, suffix=".png"):
     return handle.name
 
 
+class TestTiledOcr(unittest.TestCase):
+    """Tall images are OCRed in tiles; boxes stay in full-image
+    coordinates and overlap duplicates are merged (v1.1.1: the demo
+    page as a screenshot is 1000x9192, and one Tesseract pass over it
+    took 110 s against 58 s tiled)."""
+
+    def test_words_found_across_tiles_with_full_image_boxes(self):
+        image = Image.new("RGB", (800, 3600), "white")
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.truetype(FONT_PATH, 28)
+        draw.text((60, 100), "Settings", fill="black", font=font)
+        draw.text((60, 3300), "Settings", fill="black", font=font)
+        path = save_temp(image)
+        try:
+            words = ocr_words(path)
+        finally:
+            os.unlink(path)
+        matches = [w for w in words if "settings" in w.text.lower()]
+        self.assertGreaterEqual(len(matches), 2)
+        ys = sorted(w.y for w in matches)
+        self.assertLess(ys[0], 400)
+        self.assertGreater(ys[-1], 3000)
+
+
 class TestSense(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

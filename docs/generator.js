@@ -17,9 +17,20 @@
  * the topic only changed the title, so Generate appeared to do nothing
  * (reported by Aries Hilton on the live demo, Nov 30, 2026). Each
  * bundled corpus below matches a file in the repo's corpus/ directory,
- * and the page states which corpus a topic selected. An unmatched
- * topic falls back to the default corpus with a visible note, never a
- * silent swap.
+ * and the page states which corpus a topic selected.
+ *
+ * v1.1.1: self-sourcing, the article's design. An unmatched topic no
+ * longer falls back to the bundled default as the first move: the page
+ * fetches source text on the topic from the web, like the Python tool.
+ * The browser route is the DuckDuckGo Instant Answer API
+ * (api.duckduckgo.com answers cross-origin fetches with
+ * Access-Control-Allow-Origin: *; the DuckDuckGo HTML and Lite
+ * endpoints send no such header and serve a bot-challenge page, both
+ * measured from a browser on Nov 30, 2026). When DuckDuckGo returns
+ * no usable text to the browser, the page uses the Wikipedia API
+ * (origin=*) and says so. The bundled default is the last resort,
+ * when every web route fails, and the page states that too. The
+ * source behind every generation is printed on the page.
  */
 
 const CORPORA = {
@@ -270,9 +281,7 @@ function norm(text) {
   return text.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 }
 
-function generate(topic, seed, count) {
-  const selection = selectCorpus(topic);
-  const corpusText = selection.corpus.text;
+function generateFromText(corpusText, topic, seed, count) {
   const taggedSentences = tokenize(corpusText);
   const normCorpus = norm(corpusText);
   /* Keep only phrases whose normalized text occurs in the normalized
@@ -281,6 +290,9 @@ function generate(topic, seed, count) {
     .filter((p) => normCorpus.includes(norm(p)));
   const verbPhrases = taggedSentences.flatMap(extractVPs)
     .filter((p) => normCorpus.includes(norm(p)));
+  if (!nounPhrases.length || !verbPhrases.length) {
+    throw new Error("source text yielded no usable phrases");
+  }
   const rng = mulberry32(seed);
   const pick = (list) => list[Math.floor(rng() * list.length)];
   const out = [];
@@ -292,13 +304,20 @@ function generate(topic, seed, count) {
   const rawTopic = (topic || "").trim();
   const title = rawTopic
     ? rawTopic.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
-    : selection.corpus.label.split(" ")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    : "Generated Text";
   return {
     title,
     sentences: out,
     npCount: nounPhrases.length,
-    vpCount: verbPhrases.length,
+    vpCount: verbPhrases.length
+  };
+}
+
+function generate(topic, seed, count) {
+  const selection = selectCorpus(topic);
+  const base = generateFromText(selection.corpus.text, topic, seed, count);
+  return {
+    ...base,
     corpusKey: selection.corpusKey,
     corpusFile: selection.corpus.file,
     corpusLabel: selection.corpus.label,
@@ -306,26 +325,163 @@ function generate(topic, seed, count) {
   };
 }
 
-/* Node export for the regression checks; harmless in the browser. */
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = { CORPORA, selectCorpus, generate, tokenize, extractNPs, extractVPs };
+/* Parse a DuckDuckGo Instant Answer API response into source text.
+ * Mirrors the Python tool's fetch_duckduckgo_instant: the abstract
+ * plus related-topic prose. Returns null when nothing usable. */
+function parseInstantAnswer(data) {
+  const parts = [];
+  const abstract = (data.AbstractText || "").trim();
+  if (abstract) parts.push(abstract);
+  const definition = (data.Definition || "").trim();
+  if (definition) parts.push(definition);
+  const collect = (node) => {
+    if (Array.isArray(node)) { node.forEach(collect); return; }
+    if (node && typeof node === "object") {
+      if (node.Text && node.Text.length > 40 && node.Text.includes(" ")) {
+        parts.push(node.Text);
+      }
+      (node.Topics || []).forEach(collect);
+    }
+  };
+  collect(data.RelatedTopics || []);
+  const text = parts.join(" ");
+  if (text.length < 200) return null;
+  const source = data.AbstractSource || "DuckDuckGo";
+  const url = data.AbstractURL || "";
+  return {
+    text,
+    detail: "abstract source " + source + (url ? " (" + url + ")" : "")
+  };
 }
 
-function renderGeneration() {
+/* Parse a Wikipedia API generator-search response (the first hit's
+ * plain-text extract) into source text. */
+function parseWikipediaSearch(data) {
+  const pages = data && data.query && data.query.pages;
+  if (!pages) return null;
+  for (const page of Object.values(pages)) {
+    const extract = (page.extract || "").trim();
+    if (extract.length >= 200) {
+      const url = "https://en.wikipedia.org/wiki/" +
+        encodeURIComponent((page.title || "").replace(/ /g, "_"));
+      return {
+        text: extract,
+        detail: "article \"" + page.title + "\" (" + url + ")"
+      };
+    }
+  }
+  return null;
+}
+
+/* Fetch source text on ``topic`` from the web, browser routes.
+ * DuckDuckGo first (its Instant Answer API is the DuckDuckGo route a
+ * browser can fetch; see the header note), then the Wikipedia API.
+ * Throws when no route returns usable text. */
+async function fetchWebSource(topic) {
+  const iaUrl = "https://api.duckduckgo.com/?q=" + encodeURIComponent(topic) +
+    "&format=json&no_html=1&skip_disambig=1";
+  try {
+    const resp = await fetch(iaUrl);
+    if (resp.ok) {
+      const parsed = parseInstantAnswer(await resp.json());
+      if (parsed) {
+        return {
+          text: parsed.text, kind: "web-ddg",
+          name: "DuckDuckGo Instant Answer API", detail: parsed.detail
+        };
+      }
+    }
+  } catch (e) { /* DuckDuckGo unreachable from this browser: try Wikipedia */ }
+  const wikiUrl = "https://en.wikipedia.org/w/api.php?action=query" +
+    "&generator=search&gsrsearch=" + encodeURIComponent(topic) +
+    "&gsrlimit=1&prop=extracts&explaintext=1&format=json&origin=*";
+  const resp = await fetch(wikiUrl);
+  if (resp.ok) {
+    const parsed = parseWikipediaSearch(await resp.json());
+    if (parsed) {
+      return {
+        text: parsed.text, kind: "web-wikipedia",
+        name: "Wikipedia API", detail: parsed.detail
+      };
+    }
+  }
+  throw new Error("no web route returned usable text");
+}
+
+/* Generate for the page: bundled corpus for a bundled topic,
+ * self-sourced web text for any other topic, bundled default only
+ * when the web routes fail. The result names its source. */
+async function generateInteractive(topic, seed, count) {
+  const selection = selectCorpus(topic);
+  if (selection.matched) {
+    const r = generate(topic, seed, count);
+    return {
+      ...r, sourceKind: "bundled",
+      sourceName: "the bundled " + r.corpusLabel + " corpus (" +
+        r.corpusFile + ")"
+    };
+  }
+  try {
+    const web = await fetchWebSource(topic);
+    const base = generateFromText(web.text, topic, seed, count);
+    return {
+      ...base, matched: false, corpusKey: null, corpusFile: null,
+      corpusLabel: web.name, sourceKind: web.kind,
+      sourceName: web.name + "; " + web.detail,
+      fetchedText: web.text
+    };
+  } catch (e) {
+    const r = generate(topic, seed, count);
+    return {
+      ...r, sourceKind: "fallback",
+      sourceName: "the bundled default " + r.corpusLabel + " corpus (" +
+        r.corpusFile + ")",
+      webError: String(e)
+    };
+  }
+}
+
+/* Node export for the regression checks; harmless in the browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    CORPORA, selectCorpus, generate, generateFromText, generateInteractive,
+    parseInstantAnswer, parseWikipediaSearch, tokenize, extractNPs,
+    extractVPs, norm
+  };
+}
+
+async function renderGeneration() {
   const topic = document.getElementById("topic").value.trim() || "space exploration";
   const seed = parseInt(document.getElementById("seed").value, 10) || 0;
-  const result = generate(topic, seed, 5);
-  /* The sentences live in #gen-sentences, rebuilt on every click, so a
-   * Generate click always re-renders the sentences block itself. */
+  const button = document.getElementById("generate-btn");
   const note = document.getElementById("corpus-note");
-  if (result.matched) {
-    note.textContent = "Topic \"" + topic + "\" selected the bundled " +
-      result.corpusLabel + " corpus (" + result.corpusFile + ").";
+  button.disabled = true;
+  note.textContent = "Sourcing text on \"" + topic + "\"...";
+  let result;
+  try {
+    result = await generateInteractive(topic, seed, 5);
+  } finally {
+    button.disabled = false;
+  }
+  /* The sentences live in #gen-sentences, rebuilt on every click, so a
+   * Generate click always re-renders the sentences block itself. The
+   * note names the source behind this generation, every time. */
+  if (result.sourceKind === "bundled") {
+    note.textContent = "Topic \"" + topic + "\" selected " +
+      result.sourceName + ".";
+  } else if (result.sourceKind === "web-ddg") {
+    note.textContent = "No bundled corpus matches topic \"" + topic +
+      "\", so the page sourced its text from the web: " +
+      result.sourceName + ".";
+  } else if (result.sourceKind === "web-wikipedia") {
+    note.textContent = "No bundled corpus matches topic \"" + topic +
+      "\", and DuckDuckGo returned no usable text to this browser, so " +
+      "the page sourced its text from the " + result.sourceName +
+      ". (The Python tool fetches DuckDuckGo directly.)";
   } else {
     note.textContent = "No bundled corpus matches topic \"" + topic +
-      "\", so the default " + result.corpusLabel + " corpus (" +
-      result.corpusFile + ") was used. Bundled topics: space exploration, " +
-      "music production, gardening.";
+      "\" and the web fetch failed from this browser, so " +
+      result.sourceName + " was used as the stated fallback.";
   }
   const output = document.getElementById("gen-output");
   let html = "<h3>" + escapeHtml(result.title) + "</h3><p>By Aries Hilton</p>";
@@ -336,16 +492,17 @@ function renderGeneration() {
   }
   html += "</div>";
   html += "<p class=\"small\">" + result.npCount + " noun phrases, " +
-    result.vpCount + " verb phrases extracted from the " +
-    result.corpusLabel + " corpus; seed " + seed +
-    "; every noun phrase and verb phrase above occurs in the source text.</p>";
+    result.vpCount + " verb phrases extracted from the source text; " +
+    "seed " + seed + "; every noun phrase and verb phrase above occurs " +
+    "in the source text.</p>";
   output.innerHTML = html;
   const sourceLine = document.getElementById("source-line");
   if (sourceLine) {
-    sourceLine.textContent = "Source: the bundled " + result.corpusLabel +
-      " corpus (" + result.corpusFile + "). The Python tool also accepts a " +
-      "--web flag for a key-free DuckDuckGo source and selects among the " +
-      "same bundled corpora by topic.";
+    sourceLine.textContent = "Source of the text above: " +
+      result.sourceName + ". Bundled topics generate from their bundled " +
+      "corpus; any other topic is sourced from the web automatically, " +
+      "the article's design. The Python tool sources the same way " +
+      "(DuckDuckGo HTML search, then its Instant Answer API).";
   }
 }
 

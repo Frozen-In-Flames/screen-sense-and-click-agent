@@ -59,10 +59,18 @@ class OcrWord:
         }
 
 
-def ocr_words(image_path: str) -> list[OcrWord]:
-    """Run Tesseract on ``image_path`` and return every word with a box."""
-    image = Image.open(image_path)
-    data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
+# Tall images are OCRed in horizontal tiles. Tesseract's layout
+# analysis on one very tall canvas is superlinear: measured on this
+# project's demo page as a 1000x9192 screenshot, one pass took 110 s;
+# tiles of 1600 px with a 100 px overlap took 58 s and found the same
+# words (boxes offset back into full-image coordinates; duplicates
+# from the overlap are merged). Short images take the single-pass
+# path, unchanged.
+TILE_HEIGHT = 1600
+TILE_OVERLAP = 100
+
+
+def _words_from_data(data: dict, y_offset: int) -> list[OcrWord]:
     words: list[OcrWord] = []
     for i, text in enumerate(data["text"]):
         text = text.strip()
@@ -76,12 +84,48 @@ def ocr_words(image_path: str) -> list[OcrWord]:
             OcrWord(
                 text=text,
                 x=int(data["left"][i]),
-                y=int(data["top"][i]),
+                y=int(data["top"][i]) + y_offset,
                 width=int(data["width"][i]),
                 height=int(data["height"][i]),
                 confidence=confidence,
             )
         )
+    return words
+
+
+def _ocr_image_words(image: Image.Image) -> list[OcrWord]:
+    data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
+    return _words_from_data(data, 0)
+
+
+def ocr_words(image_path: str) -> list[OcrWord]:
+    """Run Tesseract on ``image_path`` and return every word with a box.
+
+    Images taller than ``TILE_HEIGHT`` are read in overlapping
+    horizontal tiles (see the note above); every returned box is in
+    full-image coordinates either way.
+    """
+    image = Image.open(image_path)
+    if image.height <= TILE_HEIGHT + TILE_OVERLAP:
+        return _ocr_image_words(image)
+    words: list[OcrWord] = []
+    y = 0
+    while y < image.height:
+        height = min(TILE_HEIGHT, image.height - y)
+        tile = image.crop((0, y, image.width, y + height))
+        for word in _ocr_image_words(tile):
+            word.y += y
+            duplicate = any(
+                kept.text == word.text
+                and abs(kept.center[0] - word.center[0]) <= 8
+                and abs(kept.center[1] - word.center[1]) <= 8
+                for kept in words
+            )
+            if not duplicate:
+                words.append(word)
+        if y + height >= image.height:
+            break
+        y += TILE_HEIGHT - TILE_OVERLAP
     return words
 
 

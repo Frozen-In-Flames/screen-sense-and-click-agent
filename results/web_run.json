@@ -1,0 +1,45 @@
+{
+ "command": "PYTHONPATH=src python -m screen_sense generate --topic \"jazz drumming\" --sentences 5 --seed 7 --provenance",
+ "topic": "jazz drumming",
+ "seed": 7,
+ "count": 5,
+ "source": "web: DuckDuckGo Instant Answer API (api.duckduckgo.com); abstract source Wikipedia (https://en.wikipedia.org/wiki/Jazz_drumming)",
+ "fetched_text": "Jazz drumming is the art of playing percussion in jazz styles ranging from 1910s-style Dixieland jazz to 1970s-era jazz fusion and 1980s-era Latin jazz. The techniques and instrumentation of this type of performance have evolved over several periods, influenced by jazz at large and the individual drummers within it. Stylistically, this aspect of performance was shaped by its starting place, New Orleans, as well as numerous other regions of the world, including other parts of the United States, the Caribbean, and Africa. Jazz required a method of playing percussion different from traditional European styles, one that was easily adaptable to the different rhythms of the new genre, fostering the creation of jazz drumming's hybrid technique. As each period in the evolution of jazz\u2014swing and bebop, for example\u2014tended to have its own rhythmic style, jazz drumming continued to evolve along with the music through the 20th century.\nBeat - In music and music theory, the beat is the basic unit of time, the pulse, of the mensural level.",
+ "noun_phrase_count": 50,
+ "verb_phrase_count": 8,
+ "traceable": true,
+ "sentences": [
+  "other parts starting place.",
+  "a method is the art.",
+  "1910s-style Dixieland jazz playing percussion.",
+  "Africa is the art.",
+  "hybrid technique including other parts."
+ ],
+ "provenance": [
+  {
+   "sentence": "other parts starting place.",
+   "noun_phrase": "other parts",
+   "verb_phrase": "starting place"
+  },
+  {
+   "sentence": "a method is the art.",
+   "noun_phrase": "a method",
+   "verb_phrase": "is the art"
+  },
+  {
+   "sentence": "1910s-style Dixieland jazz playing percussion.",
+   "noun_phrase": "1910s-style Dixieland jazz",
+   "verb_phrase": "playing percussion"
+  },
+  {
+   "sentence": "Africa is the art.",
+   "noun_phrase": "Africa",
+   "verb_phrase": "is the art"
+  },
+  {
+   "sentence": "hybrid technique including other parts.",
+   "noun_phrase": "hybrid technique",
+   "verb_phrase": "including other parts"
+  }
+ ]
+}

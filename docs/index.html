@@ -13,6 +13,8 @@
     border-radius: 6px; }
   .proposition { background: #e8f3ff; border: 1px solid #3570b0; padding: 12px 14px;
     border-radius: 6px; }
+  .translation { background: #eef7ee; border: 1px solid #4a7c59; padding: 12px 14px;
+    border-radius: 6px; }
   .screen-wrap { position: relative; display: inline-block; max-width: 100%; }
   .screen-wrap img { display: block; max-width: 100%; height: auto; }
   .bbox { position: absolute; border: 3px solid #d62728; box-sizing: border-box;
@@ -31,14 +33,20 @@
     to { transform: scale(3.2); opacity: 0; } }
   #loop-log { margin: 0.4em 0; padding-left: 1.4em; }
   table { border-collapse: collapse; margin: 12px 0; }
-  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left;
+    vertical-align: top; }
   th { background: #f0f0f0; }
   code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
+  .cmd { display: block; padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
   .np { background: #cfe8ff; padding: 0 2px; border-radius: 2px; }
   .vp { background: #d9f2d0; padding: 0 2px; border-radius: 2px; }
+  .unproven { background: #fde8e8; border: 1px solid #b03535; color: #7a1f1f;
+    padding: 0 6px; border-radius: 3px; font-weight: 600; white-space: nowrap; }
   input[type=text], input[type=number] { padding: 6px; font-size: 1em; }
   button { padding: 7px 16px; font-size: 1em; cursor: pointer; }
   #gen-output p { margin: 0.4em 0; }
+  pre.ocr { max-height: 220px; overflow: auto; background: #f7f7f7;
+    padding: 8px; font-size: 0.8em; white-space: pre-wrap; }
   .small { color: #555; font-size: 0.9em; }
   .legend span { display: inline-block; margin-right: 14px; }
 </style>
@@ -46,7 +54,7 @@
 <body>
 <h1>Screen Sense and Click Agent</h1>
 <p>Repo: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent">Frozen-In-Flames/screen-sense-and-click-agent</a>
-| Release: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/releases/tag/v1.1.0">v1.1.0</a></p>
+| Release: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/releases/tag/v1.1.1">v1.1.1</a></p>
 
 <div class="proposition">
 <p><strong>The proposition (May 9, 2023).</strong> "Teaching AI To Sense",
@@ -63,16 +71,41 @@ the work, and this build fixes them, reconstructing the method the
 article describes.</p>
 </div>
 
+<h2>The whole application</h2>
+<p>The application is the Python tool in the repo, with five modes.
+This page is its interactive surface plus its recorded runs: the
+generator and the whole-loop run are live here, and every mode below
+shows its actual command and its recorded output, rendered from the
+run records in <code>results/</code> (the JSON files beside this page
+are byte-identical copies, checked by
+<code>python scripts/reproduce.py</code>). The full tool is one clone
+away: <code>git clone https://github.com/Frozen-In-Flames/screen-sense-and-click-agent</code></p>
+<ul>
+<li><a href="#mode-generate"><code>generate</code></a>: source text on a
+topic and recombine it into new sentences (NLTK).</li>
+<li><a href="#mode-sense"><code>sense</code></a>: OCR a screen image and
+find a word, with its bounding box.</li>
+<li><a href="#mode-act"><code>act</code></a>: the eight-step see-and-click
+loop on a screen image or the live desktop.</li>
+<li><a href="#mode-browse"><code>browse</code></a>: the same loop inside a
+real Chromium, mouse moved through CDP.</li>
+<li><a href="#mode-goal"><code>goal</code></a>: goal mode. Given goals, run
+the whole chain unsupervised, derive the order from the goal graph, and
+verify every outcome.</li>
+</ul>
+
 <h2>Run the whole loop</h2>
 <p>One continuous run of the chain on this page: the language step
-generates text on the topic, the goal layer parses two goals and derives
-their order, the screen is sensed, the target is located, the cursor
-moves, and the click lands. The move and click run live in this page
-through the page's own event path, the same synthetic input path
-browser automation dispatches (CDP Input events); the cursor is a page
-element, so this does not move your physical mouse. The repo's Python
-browser driver and goal mode run the same chain in a real Chromium,
-moving its mouse through CDP, and verify the outcome.</p>
+sources and generates text on the topic, the goal layer parses two
+goals and derives their order, the screen is sensed, the target is
+located, the cursor moves, and the click lands. The move and click run
+live in this page through the page's own event path, the same synthetic
+input path browser automation dispatches (CDP Input events); the cursor
+is a page element, so this does not move your physical mouse. The
+repo's Python browser driver and goal mode run the same chain in a
+real Chromium, moving its mouse through CDP, and verify the outcome:
+see the recorded runs under <a href="#mode-browse">browse</a> and
+<a href="#mode-goal">goal</a> below.</p>
 <label>Topic: <input type="text" id="chain-topic" value="music production" size="24"></label>
 <button id="run-loop-btn">Run the whole loop</button>
 <span id="loop-status" class="small">Not run yet.</span>
@@ -86,34 +119,35 @@ moving its mouse through CDP, and verify the outcome.</p>
   <div id="loop-cursor" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2 L20 12 L12.5 13.5 L15.5 21 L12.5 22.5 L9.5 14.5 L4 19 Z" fill="#111" stroke="#fff" stroke-width="1.4"/></svg></div>
 </div>
 <ol id="loop-log" class="small"></ol>
-<p class="small">Sense and locate values in the run above are the recorded
-ones from the Python tool (this static page carries no OCR engine). The
-recorded run:</p>
-<table>
-  <tr><th>Step</th><th>Value</th><th>Parameter</th></tr>
-  <tr><td>Screen image</td><td>docs/canned_screen.png</td><td>800 by 400 pixels</td></tr>
-  <tr><td>OCR words read</td><td>6: My, Desktop, Settings, Files, Music, Photos</td><td>Tesseract 5.3.4 via pytesseract</td></tr>
-  <tr><td>Criterion</td><td>Settings</td><td>substring match, case-insensitive</td></tr>
-  <tr><td>Best match</td><td>"Settings" at box (62, 85, 130, 27)</td><td>confidence 96.0</td></tr>
-  <tr><td>Template located</td><td>at (62, 85), score 1.0000</td><td>threshold 0.9, NumPy NCC</td></tr>
-  <tr><td>Would move to</td><td>(127, 98)</td><td>0.5 seconds, easeInOutQuad</td></tr>
-  <tr><td>Would click at</td><td>(127, 98)</td><td>left button, 1 click</td></tr>
-  <tr><td>Actually clicked</td><td>No. Dry run: 0 moves, 0 clicks.</td><td>default mode; --click was not passed</td></tr>
-</table>
-<p>Reproduce it from a clean checkout:</p>
+<p class="small">Sense and locate values in the run above are the
+recorded ones from the Python tool (this static page carries no OCR
+engine); they are rendered from the record under
+<a href="#mode-act">act</a> below.</p>
+<p>Reproduce every recorded run from a clean checkout:</p>
 <p><code>python scripts/reproduce.py</code> (see
 <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/REPRODUCING.md">REPRODUCING.md</a>)</p>
 
-<h2>The language step, on its own</h2>
-<p>This is a live in-browser port of the repo's NLTK topic text generator.
-It recombines a noun phrase and a verb phrase from the corpus the topic
-selects into each sentence. The browser port uses simplified
-part-of-speech tagging (a word list plus suffix rules); the
+<h2 id="mode-generate">Mode 1: generate</h2>
+<p>Source text on a topic, then recombine a noun phrase and a verb
+phrase from it into each sentence. Sourcing is the article's design:
+a bundled topic (space exploration, music production, gardening)
+generates from its bundled corpus, and any other topic is sourced
+from the web automatically. This page fetches the DuckDuckGo Instant
+Answer API (the DuckDuckGo route a browser can fetch; DuckDuckGo's
+HTML endpoints send no cross-origin header and serve a bot-challenge
+page), and the Wikipedia API when DuckDuckGo returns no usable text
+to the browser, saying so on the page. The Python tool fetches
+DuckDuckGo directly (HTML search, then the Instant Answer API). The
+source behind every generation is printed under the button.</p>
+<p>This is a live in-browser port of the repo's NLTK generator. The
+browser port uses simplified part-of-speech tagging (a word list plus
+suffix rules); the
 <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/src/screen_sense/generator.py">Python original</a>
-uses NLTK tokenization, tagging, and chunking. Every sentence below is
-traceable: its noun phrase (blue) and verb phrase (green) both occur in
-the source text. The same phrase machinery parses goals in goal mode:
-the layer that generates sentences is the layer that reads the task.</p>
+uses NLTK tokenization, tagging, and chunking. Every sentence is
+traceable: its noun phrase (blue) and verb phrase (green) both occur
+in the source text. The same phrase machinery parses goals in goal
+mode: the layer that generates sentences is the layer that reads the
+task.</p>
 <p class="legend"><span><span class="np">noun phrase</span></span>
 <span><span class="vp">verb phrase</span></span></p>
 <label>Topic: <input type="text" id="topic" value="space exploration" size="24"></label>
@@ -121,30 +155,178 @@ the layer that generates sentences is the layer that reads the task.</p>
 <button id="generate-btn">Generate</button>
 <p id="corpus-note" class="small"></p>
 <div id="gen-output"></div>
-<p class="small" id="source-line">Source: the bundled local corpus
-(corpus/space_exploration.txt). The Python tool also accepts a
-<code>--web</code> flag for a key-free DuckDuckGo source; the browser port
-uses the bundled corpora only.</p>
-<p class="small">Bundled topics: space exploration, music production,
-gardening. The topic selects the corpus the sentences are recombined
-from; the note under the button states which corpus was selected. A
-topic with no bundled corpus falls back to the default space
-exploration corpus, and the note says so. (v1.0.0 ignored the topic and
-always used the space corpus; that was the defect reported on this page
-on Nov 30, 2026, fixed in v1.1.0.)</p>
+<p class="small" id="source-line"></p>
+<h3>Recorded run: bundled corpus</h3>
+<code class="cmd">PYTHONPATH=src python -m screen_sense generate --topic "space exploration" --sentences 5 --seed 7</code>
+<div id="record-generate" data-record="recorded_run.json"></div>
+<h3>Recorded run: web-sourced (no bundled corpus)</h3>
+<div id="record-web" data-record="web_run.json"></div>
+
+<h2 id="mode-sense">Mode 2: sense</h2>
+<p>OCR a screen image with Tesseract and find a criterion word, with
+its bounding box and confidence.</p>
+<code class="cmd">PYTHONPATH=src python -m screen_sense sense --image docs/canned_screen.png --find Settings</code>
+<div id="record-sense" data-record="recorded_run.json"></div>
+
+<h2 id="mode-act">Mode 3: act</h2>
+<p>The article's eight-step see-and-click loop on a screen image, or
+on the live desktop with <code>--live</code>: load, OCR, find, locate
+by normalized cross-correlation, move (0.5 seconds, easeInOutQuad),
+click (left button, one click). Dry run unless <code>--click</code>
+and a <code>--region</code> are given.</p>
+<code class="cmd">PYTHONPATH=src python -m screen_sense act --image docs/canned_screen.png --find Settings</code>
+<div id="record-act" data-record="recorded_run.json"></div>
+
+<h2 id="mode-browse">Mode 4: browse</h2>
+<p>The same loop inside a real Chromium (Playwright over CDP): the
+driver screenshots the page, runs the same OCR and locator, and moves
+and clicks through the browser's own input pipeline, the channel VM
+and browser automation uses. Dry run unless <code>--click</code> with
+a <code>--region</code> is given.</p>
+<code class="cmd">PYTHONPATH=src python -m screen_sense browse --url https://example.com --find Settings</code>
+<p class="small">Recorded runs below: the driver against this demo
+page, served locally.</p>
+<div id="record-browse" data-record="browser_run.json"></div>
+
+<h2 id="mode-goal">Mode 5: goal</h2>
+<p>Goal mode: given goals, the agent runs the whole chain
+unsupervised to completion and verifies its own result. The same NLTK
+phrase pipeline that generates sentences parses each goal into noun
+phrases (the things) and verb phrases (the actions); goals that share
+a noun phrase connect in a goal graph, and the execution order is
+derived from the graph, so a goal that opens what another goal needs
+runs first even when listed second. Dry run unless
+<code>--execute</code> is passed.</p>
+<code class="cmd">PYTHONPATH=src python -m screen_sense goal --url http://localhost:8000/tests/goal_test_page.html --goal "click the save button in the settings panel" --expect Saved --goal "open the settings panel" --expect Save --topic "music production" --execute</code>
+<div id="record-goal" data-record="goal_run.json"></div>
+
+<h2>Claims, implications, methods, proofs</h2>
+<p>The article's claims, documented the patent-office way: each claim
+at goal level, what follows if it holds, the method as implemented,
+and the proof. A claim without a proof is labeled
+<span class="unproven">UNPROVEN</span>, never quietly dropped and
+never quietly asserted.</p>
+<div class="translation">
+<p><strong>Claim translation, recorded openly.</strong> The article's
+framing reaches for a conscious computer. Construed by function, that
+claim points at unsupervised operation: an agent that takes a goal
+and completes it without a human in the loop.</p>
+<p>Claim as stated: "the computer is conscious."
+<span class="unproven">UNPROVEN as stated</span>, and not asserted by
+this build.<br>
+Claim as implemented: given goals, the agent completes them
+unsupervised and verifies its own results (claim 5 below).<br>
+Method: goal mode (the goal graph, derived order, CDP actuation,
+fresh-OCR verification).<br>
+Proof: the recorded goal run under <a href="#mode-goal">goal</a>
+above: two connected goals given in the wrong order, derived order
+[open, click], both executed, both verified, success true.</p>
+</div>
+<table>
+<tr><th>Claim (goal level)</th><th>Implication</th><th>Method</th><th>Proof</th></tr>
+<tr>
+<td>1. From a single topic, the system sources its own inputs.</td>
+<td>No hand-fed corpus: the topic alone starts the chain. This is
+the first half of the article's unique value proposition.</td>
+<td>Bundled corpus for a bundled topic; DuckDuckGo automatically for
+any other topic (HTML search, then Instant Answer API in the Python
+tool; Instant Answer API in the browser, Wikipedia API when
+DuckDuckGo returns nothing usable to a browser). The source is named
+on every output; the bundled default is the last resort and the
+fallback is stated.</td>
+<td>The recorded web run above (topic "jazz drumming": fetched text
+recorded in full, source named, sentences traceable to the fetched
+text); the web-sourcing tests with mocked fetches; the Generate box
+above with any unbundled topic.</td>
+</tr>
+<tr>
+<td>2. It generates language about the topic from what it
+sourced.</td>
+<td>Generated text is grounded in its source, fragment by
+fragment.</td>
+<td>NLTK noun-phrase and verb-phrase extraction and recombination
+(the article's grammar, with the samples' broken verb-phrase anchor
+fixed).</td>
+<td>Traceability asserted for seeds 1 to 5 in the test suite; every
+recorded run lists each sentence's noun phrase and verb phrase, and
+both occur in the recorded source text.</td>
+</tr>
+<tr>
+<td>3. It sees a screen and finds a named thing on it.</td>
+<td>The agent perceives the same screen a person reads, not a
+private data feed.</td>
+<td>Tesseract OCR for the words and boxes; NumPy normalized
+cross-correlation to locate the match, threshold 0.9.</td>
+<td>The recorded run above: "Settings" at box (62, 85, 130, 27),
+score 1.0000. Negative control: an absent criterion yields no match,
+no click, exit code 2 (test suite).</td>
+</tr>
+<tr>
+<td>4. It touches what it found: it moves and clicks.</td>
+<td>Perception closes into actuation; the loop the article describes
+is complete.</td>
+<td>PyAutoGUI on the desktop path; Playwright over CDP mouse events
+in a browser. The article's parameters: 0.5 second easeInOutQuad
+move, left button, one click. A real click needs an explicit flag
+and a target region.</td>
+<td>The recorded browse click run above: the page itself recorded
+the click at the located point. Click-safety tests: a click without
+a region, or outside it, is refused.</td>
+</tr>
+<tr>
+<td>5. Given goals, it completes them unsupervised and verifies its
+own results. (The implemented form of the article's framing claim;
+see the translation box.)</td>
+<td>The system is an agent, not a demo: a goal in, a verified result
+out, no human steering between.</td>
+<td>Goal mode: parse goals, derive the order from the goal graph,
+sense, locate, click through CDP, then verify from a fresh OCR read;
+a landed but unverified click is recorded as failure, never blindly
+retried.</td>
+<td>The recorded goal run above: derived order [open, click] from
+goals given in the wrong order; both outcomes verified; success
+true. Dry-run control: goal mode without <code>--execute</code>
+performs no act step.</td>
+</tr>
+<tr>
+<td>6. The layer that generates language is the layer that
+understands the goals, and how multiple goals connect.</td>
+<td>Comprehension and generation are one mechanism, the article's
+design: goals connect through the things they name.</td>
+<td>One NLTK phrase pipeline parses source text and goal statements
+alike; shared noun phrases create goal-graph edges; a goal whose
+verb phrase acts on a shared thing runs after the goal that targets
+it.</td>
+<td>Goal-graph tests, including the negative control (unrelated
+goals produce no edges and keep their given order); the plan step of
+the recorded goal run.</td>
+</tr>
+<tr>
+<td>7. It operates unsupervised against a live desktop.</td>
+<td>The browser proof would extend to the desktop itself.</td>
+<td>The desktop path has a <code>--live</code> capture mode
+(PyAutoGUI screenshot), and the loop, move, and click are the same
+code the image path proves.</td>
+<td><span class="unproven">UNPROVEN</span>: no recorded run proves
+unsupervised live-desktop operation. The unsupervised proof (claim
+5) is in the browser. This claim is recorded here so it is not
+quietly dropped; it is not asserted.</td>
+</tr>
+</table>
 
 <h2>Bounds</h2>
 <p>Dry run is the default everywhere: locate and report, never click.
-A real click needs an explicit flag (<code>--click</code> on the desktop
-path, <code>--execute</code> in goal mode) with a target region. Goal
-mode acts only inside its given goals and page, never types (so it
-cannot enter credentials), and has no purchase path: it clicks located
-words, nothing else. What it is, stated positively: an unsupervised
-goal-driven agent that completes the assigned task and verifies its own
-result. No consciousness is claimed, because none is needed for the
-claim being made.</p>
+A real click needs an explicit flag (<code>--click</code> on the
+desktop and browser paths, <code>--execute</code> in goal mode) with
+a target region. Goal mode acts only inside its given goals and
+page, never types (so it cannot enter credentials), and has no
+purchase path: it clicks located words, nothing else. What it is,
+stated positively: an unsupervised goal-driven agent that completes
+the assigned task and verifies its own result. No consciousness is
+claimed, because none is needed for the claim being made.</p>
 
 <script src="generator.js"></script>
 <script src="loop.js"></script>
+<script src="runs.js"></script>
 </body>
 </html>

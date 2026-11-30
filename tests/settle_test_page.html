@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settle test page</title>
+</head>
+<body>
+<p>Settle test page. The tall block below arrives asynchronously,
+after a slow fetch, the way the demo page's recorded runs render
+after their JSON loads.</p>
+<script>
+fetch('slow.json').then(function () {
+  var d = document.createElement('div');
+  d.style.height = '2600px';
+  d.textContent = 'late content';
+  document.body.appendChild(d);
+});
+</script>
+</body>
+</html>

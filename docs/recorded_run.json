@@ -1,0 +1,113 @@
+{
+ "generator": {
+  "command": "python -m screen_sense generate --topic \"space exploration\" --sentences 5 --seed 7",
+  "topic": "space exploration",
+  "seed": 7,
+  "count": 5,
+  "source": "corpus/space_exploration.txt",
+  "noun_phrase_count": 77,
+  "verb_phrase_count": 20,
+  "traceable": true,
+  "sentences": [
+   "Mission planners copy the silence.",
+   "radio signals study the planets.",
+   "orbit keeps a record.",
+   "Engineers take minutes.",
+   "lunar soil study the planets."
+  ],
+  "provenance": [
+   {
+    "sentence": "Mission planners copy the silence.",
+    "noun_phrase": "Mission planners",
+    "verb_phrase": "copy the silence"
+   },
+   {
+    "sentence": "radio signals study the planets.",
+    "noun_phrase": "radio signals",
+    "verb_phrase": "study the planets"
+   },
+   {
+    "sentence": "orbit keeps a record.",
+    "noun_phrase": "orbit",
+    "verb_phrase": "keeps a record"
+   },
+   {
+    "sentence": "Engineers take minutes.",
+    "noun_phrase": "Engineers",
+    "verb_phrase": "take minutes"
+   },
+   {
+    "sentence": "lunar soil study the planets.",
+    "noun_phrase": "lunar soil",
+    "verb_phrase": "study the planets"
+   }
+  ]
+ },
+ "loop": {
+  "command": "python -m screen_sense act --image docs/canned_screen.png --find Settings",
+  "image": "docs/canned_screen.png",
+  "image_size": [
+   800,
+   400
+  ],
+  "criterion": "Settings",
+  "threshold": 0.9,
+  "ocr_words": [
+   "Desktop",
+   "Files",
+   "Music",
+   "My",
+   "Photos",
+   "Settings"
+  ],
+  "ocr_word_count": 6,
+  "match": {
+   "text": "Settings",
+   "x": 62,
+   "y": 85,
+   "width": 130,
+   "height": 27,
+   "confidence": 96.0,
+   "center": [
+    127,
+    98
+   ]
+  },
+  "located": {
+   "x": 62,
+   "y": 85,
+   "width": 130,
+   "height": 27,
+   "score": 1.0,
+   "center": [
+    127,
+    98
+   ]
+  },
+  "would_move_to": [
+   127,
+   98
+  ],
+  "would_click_at": [
+   127,
+   98
+  ],
+  "clicked": false,
+  "move_duration_s": 0.5,
+  "click_button": "left",
+  "clicks": 1,
+  "steps": [
+   "1. image search: skipped (local screen image supplied)",
+   "2. download: skipped (local screen image supplied)",
+   "3. loaded screen image docs/canned_screen.png (800x400)",
+   "4. OCR read 6 words",
+   "5. best match 'Settings' at box (62, 85, 130, 27)",
+   "6. located at (62, 85) score 1.0000 (threshold 0.9)",
+   "7-8. dry run: would move to (127, 98) and click, not executed (pass --click with --region to click)"
+  ]
+ },
+ "tests": {
+  "command": "PYTHONPATH=src python -m unittest discover -s tests",
+  "count": 50
+ }
+}

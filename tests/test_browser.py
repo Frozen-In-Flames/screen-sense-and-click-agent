@@ -51,6 +51,45 @@ class TestBrowserDriver(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
 
+    def test_open_waits_for_async_layout_to_settle(self):
+        """open() returns only after asynchronous rendering settles:
+        the settle test page grows by 2600 px after a slow fetch, and
+        the sensed height must include the late block (v1.1.1: without
+        the settle wait, the same word's OCR box landed 1 px apart on
+        successive runs of the demo page)."""
+        import time as time_mod
+
+        from screen_sense.browser import BrowserSession
+
+        class SlowHandler(http.server.SimpleHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.endswith("slow.json"):
+                    time_mod.sleep(1.2)
+                    body = b"{}"
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                super().do_GET()
+
+        handler = functools.partial(SlowHandler, directory=str(ROOT))
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = (f"http://127.0.0.1:{server.server_address[1]}"
+                   "/tests/settle_test_page.html")
+            with BrowserSession() as session:
+                session.open(url)
+                height = session.page.evaluate(
+                    "document.documentElement.scrollHeight"
+                )
+            self.assertGreater(height, 2400)
+        finally:
+            server.shutdown()
+
     def test_driver_dry_run_locates_without_clicking(self):
         from screen_sense.browser import run_browser_loop
 

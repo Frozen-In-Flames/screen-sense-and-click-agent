@@ -21,9 +21,15 @@ Fixes applied to the published samples (see README for the full list):
 * The samples' ``generate_text`` calls ``requests.get`` without
   importing ``requests``. This module imports what it uses.
 * The samples fetch source text from the Bing Search API with a
-  subscription key. This build never uses Bing and never asks for a key:
-  the default source is a bundled local corpus, and ``--web`` uses a
-  key-free DuckDuckGo HTML search with local-corpus fallback.
+  subscription key. This build never uses Bing and never asks for a
+  key: sourcing is self-sourcing, as the article's ``generate_text``
+  describes. A topic with a bundled corpus generates from that corpus;
+  any other topic automatically fetches its source text from
+  DuckDuckGo (key-free: the HTML search, then the Instant Answer API),
+  and the returned source kind names what supplied the text. The
+  bundled default corpus is used only when the fetch fails or returns
+  nothing usable, and the fallback is stated, never silent. ``--web``
+  forces DuckDuckGo sourcing for any topic.
 * The samples' byline is "Zara Bing and Aries Hilton". This build
   attributes generated text to Aries Hilton only; "Zara Bing" appears
   solely as source attribution in the README, where the article credits
@@ -36,6 +42,7 @@ the test suite asserts it for several seeds.
 
 from __future__ import annotations
 
+import json
 import random
 import re
 from dataclasses import dataclass, field
@@ -63,9 +70,10 @@ DEFAULT_CORPUS = CORPUS_DIR / "space_exploration.txt"
 
 # Bundled corpora, selected by topic. v1.0.0 always used the space
 # exploration corpus whatever the topic said (the same defect Aries
-# Hilton reported on the web demo); v1.1.0 selects by topic, and an
-# unmatched topic falls back to the default with the fallback stated
-# in the returned source kind, never a silent swap.
+# Hilton reported on the web demo); v1.1.0 selects by topic. An
+# unmatched topic self-sources from DuckDuckGo (v1.1.1, the article's
+# design); the bundled default is the last resort, with the fallback
+# stated in the returned source kind, never a silent swap.
 TOPIC_CORPORA = {
     "space exploration": "space_exploration.txt",
     "music production": "music_production.txt",
@@ -119,7 +127,17 @@ class GeneratedText:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text.strip().lower())
+    """Normalize for the traceability containment check.
+
+    Punctuation is removed and whitespace collapsed, so the check is a
+    word-sequence check: a phrase is traceable when its words occur in
+    order in the source text. Web-sourced text is punctuated prose the
+    phrase extractor spans across commas and dashes; without this, a
+    genuinely extracted phrase failed containment on punctuation alone
+    (measured on the DuckDuckGo "jazz drumming" text, v1.1.1).
+    """
+    text = re.sub(r"[^\w\s]", " ", text.lower())
+    return re.sub(r"\s+", " ", text).strip()
 
 
 @lru_cache(maxsize=8)
@@ -227,41 +245,137 @@ class _DuckDuckGoParser(HTMLParser):
             self._buffer.append(data)
 
 
-def fetch_web_source(topic: str, timeout: float = 15.0) -> str:
-    """Fetch source text for ``topic`` via a key-free DuckDuckGo search.
+def fetch_duckduckgo_html(topic: str, timeout: float = 15.0) -> str:
+    """Fetch source text for ``topic`` from the DuckDuckGo HTML search.
 
     Returns the concatenated result snippets. Raises RuntimeError when
-    the search fails or returns no snippets, so the caller can fall back
-    to the bundled local corpus. No API key is used anywhere.
+    the search fails or returns no snippets (the endpoint serves a
+    bot-challenge page to some networks, which yields zero snippets).
+    No API key is used anywhere.
     """
     url = f"https://html.duckduckgo.com/html/?q={quote_plus(topic)}"
     request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urlopen(request, timeout=timeout) as response:
             html = response.read().decode("utf-8", errors="replace")
-    except Exception as exc:  # network failure: caller falls back
-        raise RuntimeError(f"DuckDuckGo search failed: {exc}") from exc
+    except Exception as exc:  # network failure: caller tries the next route
+        raise RuntimeError(f"DuckDuckGo HTML search failed: {exc}") from exc
     parser = _DuckDuckGoParser()
     parser.feed(html)
     if not parser.snippets:
-        raise RuntimeError("DuckDuckGo search returned no snippets")
+        raise RuntimeError("DuckDuckGo HTML search returned no snippets")
     return "\n".join(parser.snippets)
 
 
-def source_text_for_topic(topic: str, use_web: bool) -> tuple[str, str]:
+def _instant_answer_texts(node) -> list[str]:
+    """Collect prose texts from a DuckDuckGo RelatedTopics tree."""
+    texts: list[str] = []
+    if isinstance(node, dict):
+        text = node.get("Text", "")
+        if text and len(text) > 40 and " " in text:
+            texts.append(text)
+        for child in node.get("Topics", []):
+            texts.extend(_instant_answer_texts(child))
+    elif isinstance(node, list):
+        for item in node:
+            texts.extend(_instant_answer_texts(item))
+    return texts
+
+
+def fetch_duckduckgo_instant(topic: str, timeout: float = 15.0) -> tuple[str, str]:
+    """Fetch source text for ``topic`` from the DuckDuckGo Instant
+    Answer API (api.duckduckgo.com, key-free).
+
+    Returns (text, detail): the text is the answer's abstract plus its
+    related-topic prose; the detail names the abstract's source and
+    URL as DuckDuckGo reports them. Raises RuntimeError when the API
+    returns no usable text.
+    """
+    url = (
+        "https://api.duckduckgo.com/?q=" + quote_plus(topic)
+        + "&format=json&no_html=1&skip_disambig=1"
+    )
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8", errors="replace"))
+    except Exception as exc:  # network or JSON failure
+        raise RuntimeError(f"DuckDuckGo Instant Answer failed: {exc}") from exc
+    parts: list[str] = []
+    abstract = (data.get("AbstractText") or "").strip()
+    if abstract:
+        parts.append(abstract)
+    definition = (data.get("Definition") or "").strip()
+    if definition:
+        parts.append(definition)
+    parts.extend(_instant_answer_texts(data.get("RelatedTopics", [])))
+    text = "\n".join(parts)
+    if len(text) < 200:
+        raise RuntimeError("DuckDuckGo Instant Answer returned no usable text")
+    source = data.get("AbstractSource") or "DuckDuckGo"
+    url_out = data.get("AbstractURL") or ""
+    detail = f"abstract source {source}" + (f" ({url_out})" if url_out else "")
+    return text, detail
+
+
+def fetch_web_source(topic: str, timeout: float = 15.0) -> tuple[str, str]:
+    """Fetch source text for ``topic`` from DuckDuckGo, key-free.
+
+    Tries the routes in order: the HTML search (result snippets), then
+    the Instant Answer API (abstract plus related topics). Returns
+    (text, route), where the route names the DuckDuckGo route that
+    supplied the text. Raises RuntimeError when every route fails or
+    returns nothing usable.
+    """
+    errors: list[str] = []
+    try:
+        return fetch_duckduckgo_html(topic, timeout), (
+            "DuckDuckGo HTML search (html.duckduckgo.com)"
+        )
+    except RuntimeError as exc:
+        errors.append(str(exc))
+    try:
+        text, detail = fetch_duckduckgo_instant(topic, timeout)
+        return text, (
+            f"DuckDuckGo Instant Answer API (api.duckduckgo.com); {detail}"
+        )
+    except RuntimeError as exc:
+        errors.append(str(exc))
+    raise RuntimeError("DuckDuckGo sourcing failed: " + "; ".join(errors))
+
+
+def source_text_for_topic(
+    topic: str, use_web: bool | None = None
+) -> tuple[str, str]:
     """Return (source_text, source_kind) for ``topic``.
 
-    ``source_kind`` is "web" when the DuckDuckGo search supplied the
-    text, else it names the bundled corpus the topic selected. An
-    unmatched topic falls back to the default corpus and the returned
-    kind says so explicitly. Web failure falls back to the corpus.
+    Self-sourcing is the article's design: a topic with a bundled
+    corpus generates from that corpus, and any other topic
+    automatically fetches its source text from DuckDuckGo. The
+    returned kind always names what supplied the text.
+
+    ``use_web`` True forces DuckDuckGo sourcing for any topic;
+    ``use_web`` False never fetches (offline: bundled corpora only);
+    ``use_web`` None (the default) is automatic. The bundled default
+    corpus is used only when the fetch fails or returns nothing
+    usable, and the returned kind states the fallback and why.
     """
-    if use_web:
-        try:
-            return fetch_web_source(topic), "web"
-        except RuntimeError:
-            pass
     path, canonical, matched = corpus_for_topic(topic)
+    if use_web is True or (use_web is None and not matched):
+        try:
+            text, route = fetch_web_source(topic)
+            return text, f"web: {route}"
+        except RuntimeError:
+            if matched:
+                return load_corpus(path), (
+                    f"local corpus {path.name} (topic: {canonical}; "
+                    "DuckDuckGo fetch failed, bundled corpus used)"
+                )
+            return load_corpus(path), (
+                f"local corpus {path.name} (fallback: no bundled corpus "
+                f"matches topic {topic!r} and the DuckDuckGo fetch "
+                f"failed; default {canonical})"
+            )
     if matched:
         return load_corpus(path), f"local corpus {path.name} (topic: {canonical})"
     return load_corpus(path), (

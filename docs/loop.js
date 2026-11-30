@@ -3,7 +3,8 @@
  * Steps, in order:
  *   1. Language: generate sentences on the topic typed above, using
  *      this page's generator (the browser port of the NLTK phrase
- *      recombination). The topic selects the corpus.
+ *      recombination). A bundled topic uses its bundled corpus; any
+ *      other topic is sourced from the web (generateInteractive).
  *   2. Goals: two goal statements are parsed by the same phrase
  *      machinery (tokenize, tag, NP/VP extraction), their shared noun
  *      phrase is found, and the execution order is derived from the
@@ -109,7 +110,7 @@
   });
 
   var running = false;
-  button.addEventListener("click", function () {
+  button.addEventListener("click", async function () {
     if (running) return;
     running = true;
     button.disabled = true;
@@ -117,20 +118,20 @@
     log.innerHTML = "";
     status.textContent = "Running the whole loop...";
 
-    /* 1. Language. */
+    /* 1. Language: bundled corpus for a bundled topic, web-sourced
+     * text for any other topic, the article's self-sourcing design. */
     var topic = document.getElementById("chain-topic").value.trim() || "space exploration";
-    var generated = generate(topic, 7, 5);
+    var generated = await generateInteractive(topic, 7, 5);
     var langHtml = "<h3>Language: " + esc(generated.title) + "</h3>" +
-      "<p class=\"small\">Topic \"" + esc(topic) + "\" selected the " +
-      esc(generated.corpusLabel) + " corpus (" + esc(generated.corpusFile) +
-      ")" + (generated.matched ? "." : ", as the stated fallback.") + "</p>";
+      "<p class=\"small\">Topic \"" + esc(topic) + "\": source is " +
+      esc(generated.sourceName) + ".</p>";
     generated.sentences.forEach(function (s) {
       langHtml += "<p><span class=\"np\">" + esc(s.np) + "</span> " +
         "<span class=\"vp\">" + esc(s.vp) + "</span>.</p>";
     });
     languageBox.innerHTML = langHtml;
-    addLog("1. language: generated 5 sentences on \"" + topic + "\" from the " +
-      generated.corpusLabel + " corpus.");
+    addLog("1. language: generated 5 sentences on \"" + topic + "\" from " +
+      generated.sourceName + ".");
 
     /* 2. Goals and the goal graph. */
     var plan = planGoals(GOAL_STATEMENTS);

@@ -81,6 +81,58 @@ check("unmatched topic falls back to the default corpus",
 check("unmatched topic still renders the default corpus sentences",
   sameSet(sentences(fallback), golden.space_seed7));
 
+/* (f) web self-sourcing: an unmatched topic fetches DuckDuckGo.
+ * The fetch is stubbed with the real recorded Instant Answer response
+ * for "jazz drumming" (tests/ddg_ia_jazz.json, fetched live from
+ * api.duckduckgo.com on Nov 30, 2026); parsing, phrase extraction,
+ * generation, and traceability all run for real. */
+const iaFixture = JSON.parse(readFileSync(join(here, "ddg_ia_jazz.json"), "utf8"));
+const iaParsed = gen.parseInstantAnswer(iaFixture);
+check("recorded DuckDuckGo response parses to source text",
+  !!iaParsed && iaParsed.text.includes("Jazz drumming is the art"));
+check("recorded DuckDuckGo detail names the abstract source",
+  !!iaParsed && iaParsed.detail.includes("Wikipedia") &&
+  iaParsed.detail.includes("https://en.wikipedia.org/wiki/Jazz_drumming"));
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  if (String(url).includes("api.duckduckgo.com")) {
+    return { ok: true, json: async () => iaFixture };
+  }
+  throw new Error("unexpected fetch " + url);
+};
+const web = await gen.generateInteractive("jazz drumming", 7, 5);
+check("unmatched topic sources from DuckDuckGo in the browser port",
+  web.sourceKind === "web-ddg", web.sourceKind);
+check("web generation differs from the bundled space output",
+  !sameSet(sentences(web), sentences(space7)));
+check("web sentences are traceable to the fetched text",
+  web.sentences.every((s) =>
+    gen.norm(iaParsed.text).includes(gen.norm(s.np)) &&
+    gen.norm(iaParsed.text).includes(gen.norm(s.vp))));
+
+/* Wikipedia fallback parses a search response. */
+const wikiParsed = gen.parseWikipediaSearch({
+  query: { pages: { "123": { title: "Jazz drumming",
+    extract: "Jazz drumming is the art of playing percussion in jazz " +
+      "styles from Dixieland to fusion. Drummers keep time with the " +
+      "ride cymbal and answer the horns with syncopated accents while " +
+      "the bass walks beneath them, and every soloist listens for the " +
+      " drummer's accents before launching into a chorus." } } }
+});
+check("Wikipedia search response parses to source text",
+  !!wikiParsed && wikiParsed.text.includes("ride cymbal") &&
+  wikiParsed.detail.includes("Jazz drumming"));
+
+/* Total web failure falls back explicitly, never silently. */
+globalThis.fetch = async () => { throw new Error("network down"); };
+const dead = await gen.generateInteractive("jazz drumming", 7, 5);
+check("failed web fetch falls back with sourceKind=fallback",
+  dead.sourceKind === "fallback", dead.sourceKind);
+check("fallback renders the default corpus sentences",
+  sameSet(sentences(dead), golden.space_seed7));
+globalThis.fetch = realFetch;
+
 /* (e) embedded corpora match corpus/*.txt (whitespace-normalized) */
 const normText = (t) => t.replace(/\s+/g, " ").trim();
 for (const [key, corpus] of Object.entries(gen.CORPORA)) {

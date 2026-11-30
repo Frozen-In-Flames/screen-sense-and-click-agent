@@ -17,15 +17,23 @@ faithfully.
 
 Live demo:
 https://frozen-in-flames.github.io/screen-sense-and-click-agent/
+The demo is the application's interactive surface plus its recorded
+runs: the generator and the whole-loop run are live on the page, and
+every mode of the tool is shown with its actual command and its
+recorded output, rendered from the run records in `results/`.
 
 ## What it is
 
 * A topic text generator that recombines noun phrases and verb phrases
   from a source text with NLTK, exactly the article's method. Every
   generated sentence is traceable: its noun phrase and verb phrase both
-  occur in the source text. The topic selects among three bundled
-  corpora (space exploration, music production, gardening); an
-  unmatched topic falls back to the default corpus and says so.
+  occur in the source text. Sourcing is self-sourcing, the article's
+  design: a bundled topic (space exploration, music production,
+  gardening) generates from its bundled corpus, and any other topic
+  automatically fetches its source text from DuckDuckGo (key-free:
+  HTML search, then the Instant Answer API). Every output names its
+  source; the bundled default corpus is the last resort, used only
+  when the fetch fails, with the fallback stated.
 * A screen sensor: OCR (Tesseract) reads the text on a screen image and
   finds a criterion word with its bounding box.
 * A click agent: NumPy normalized cross-correlation locates the match
@@ -50,9 +58,9 @@ https://frozen-in-flames.github.io/screen-sense-and-click-agent/
   produced with earlier AI tools, do not run as-is; the fixes are
   listed below and in the module docstrings.
 * It does not use the Bing Search API or any paid API, and it never
-  asks for an API key. The default text source is a bundled local
-  corpus; `--web` uses a key-free DuckDuckGo HTML search with
-  local-corpus fallback.
+  asks for an API key. Web sourcing is DuckDuckGo, key-free; `--web`
+  forces it for any topic, and it engages automatically for any topic
+  without a bundled corpus.
 * The vision half works on screens it is given: a desktop screenshot,
   a browser page, or a supplied image file.
 * What it is, stated positively: an unsupervised goal-driven agent
@@ -88,8 +96,9 @@ PYTHONPATH=src python -m screen_sense generate \
 ```
 
 Add `--provenance` to print each sentence's noun phrase and verb
-phrase as JSON. Add `--web` to fetch the source text from a DuckDuckGo
-search instead of the bundled corpus.
+phrase as JSON. A topic with no bundled corpus fetches its source
+text from DuckDuckGo automatically; add `--web` to force DuckDuckGo
+sourcing for a bundled topic too.
 
 Sense a screen image (exit 0 when the word is found, 2 when not):
 
@@ -189,21 +198,41 @@ failures below are in those samples, not in the method described.
 
 ## Verification
 
-37 tests, all passing
+50 tests, all passing
 (`PYTHONPATH=src python -m unittest discover -s tests`), plus the web
 generator regression checks (`node tests/web_generator_check.mjs`).
 The checks include negative controls:
 
 * Generator traceability: for seeds 1 to 5, every output sentence's
   noun phrase and verb phrase occur in the source text. The space
-  corpus yields 77 noun phrases and 20 verb phrases.
+  corpus yields 77 noun phrases and 20 verb phrases. Traceability is
+  checked on word sequences, so phrases match across the punctuation
+  of real web prose (v1.1.1).
 * Topic selection (the v1.1.0 fix): each bundled topic generates from
   its own corpus; music sentences differ from space sentences at the
-  same seed; an unmatched topic falls back to the default corpus with
-  the fallback stated. On the web demo, two topics produce different
-  sentence sets, two seeds on one topic produce different selections,
-  and the v1.0.0 recorded space output (seed 7 and 8) is byte-identical
-  after the fix (tests/golden_web_v100.json).
+  same seed. On the web demo, two topics produce different sentence
+  sets, two seeds on one topic produce different selections, and the
+  v1.0.0 recorded space output (seed 7 and 8) is byte-identical after
+  the fix (tests/golden_web_v100.json).
+* Web sourcing (the v1.1.1 fix): an unmatched topic fetches its source
+  text from DuckDuckGo automatically, in the Python tool and on the
+  demo page; the fetch routes are tested with the fetch mocked, the
+  Instant Answer parsing is tested against a real recorded API
+  response, and a recorded live run for "jazz drumming"
+  (`results/web_run.json`) proves web-sourced generation with every
+  sentence traceable to the fetched text. The bundled default corpus
+  is reached only when the fetch fails, and the fallback is stated.
+* Tiled OCR (v1.1.1): images taller than 1600 px are read in
+  overlapping tiles with boxes in full-image coordinates (110 s to
+  58 s measured on the demo page screenshot); short images take the
+  single-pass path, unchanged.
+* Page settle (v1.1.1): the browser driver waits for network idle
+  and a stable layout before sensing; without it, the same word's
+  OCR box landed 1 px apart on successive runs of the demo page.
+  The reproduce check compares the browser record's located box
+  with a 2 px tolerance for that measured variance; the score
+  tolerance stays 0.001 and the canned-screen comparison stays
+  exact.
 * OCR check: the synthetic screen image's seeded text is found with
   its bounding box. Recorded run: 6 words read, "Settings" found at
   box (62, 85, 130, 27) with confidence 96.0.
@@ -227,11 +256,35 @@ The checks include negative controls:
 * Browser driver, executed: the click run against the demo page is
   received by the page itself (one recorded page click). Recorded in
   `results/browser_run.json`: dry run located "Settings" at
-  (350, 1352), score 1.0000, on the demo page as served locally.
+  (722, 3649), score 1.0000, on the demo page as served locally; the
+  click run's click was received by the page at viewport (752, 450).
 
 `python scripts/reproduce.py` re-runs the generator, the canned-screen
-loop, the test suite, the web generator checks, and the browser and
-goal records, and fails loudly on any drift. See `REPRODUCING.md`.
+loop, the test suite, the web generator checks, the browser and goal
+records, and the web run's internal consistency, and fails loudly on
+any drift. See `REPRODUCING.md`.
+
+## Claims, implications, methods, proofs
+
+Documented the way the patent office does; the demo page carries this
+section in full.
+
+* Claim (goal level): the agent closes sense, language, and actuation
+  in one self-sourcing loop (May 9, 2023). Implication (the UVP):
+  given a topic, it writes its own source text; given a goal set, it
+  orders, executes, and verifies the goals itself. Methods: NLTK
+  phrase recombination with traceability, DuckDuckGo self-sourcing,
+  OCR + NCC locate, CDP input, NLTK goal graph, fresh-read
+  verification. Proofs: the recorded runs in `results/`, the test
+  suite, the negative controls.
+* Claim as stated in the article's framing: the computer is
+  conscious. Claim as implemented: unsupervised goal-driven operation
+  (goal mode), construed by function, not taken literally and not
+  dismissed. Method: goal mode. Proof: `results/goal_run.json`.
+* Claim: the agent operates a live desktop unsupervised, with no
+  human in the loop. Status: UNPROVEN. The loop, browser, and goal
+  modes are proven; no live-desktop unsupervised run is recorded, and
+  none is claimed.
 
 Recorded run (seed 7, 5 sentences, criterion "Settings"):
 

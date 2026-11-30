@@ -312,6 +312,41 @@ class BrowserSession:
     def open(self, url: str) -> None:
         self.page.goto(url)
         self.page.wait_for_timeout(300)
+        self.wait_for_settle()
+
+    def wait_for_settle(self, timeout_ms: int = 15000) -> None:
+        """Wait until the page's layout stops changing.
+
+        A screen sensor reads a rendered page; screenshotting while
+        asynchronous content is still rendering makes the sensed
+        layout depend on timing (measured on this project's demo
+        page: the same word's OCR box landed 1 px apart on successive
+        runs). Wait for network idle, then poll the page height until
+        three consecutive reads, 250 ms apart, agree, or the timeout
+        passes.
+        """
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=timeout_ms)
+        except Exception:
+            pass
+        deadline = time.monotonic() + timeout_ms / 1000
+        last = None
+        stable = 0
+        while time.monotonic() < deadline:
+            try:
+                height = self.page.evaluate(
+                    "document.documentElement.scrollHeight"
+                )
+            except Exception:
+                return
+            if height == last:
+                stable += 1
+                if stable >= 2:
+                    return
+            else:
+                last = height
+                stable = 0
+            self.page.wait_for_timeout(250)
 
     def page_clicks(self) -> list:
         return self.page.evaluate("window.__screenSenseClicks || []")
@@ -375,8 +410,9 @@ def run_goal_mode(
     goals, the language layer parses each statement into noun phrases
     and verb phrases and derives the execution order from the goal
     graph (see ``goals.py``). When ``topic`` is given, the same layer
-    first generates text on the topic from its bundled corpus (the
-    language step). Then, for each goal in the derived order, the
+    first generates text on the topic, sourced the generator's way:
+    its bundled corpus for a bundled topic, DuckDuckGo automatically
+    for any other topic (the language step). Then, for each goal in the derived order, the
     agent opens the page, senses it (screenshot plus OCR), locates
     the goal's criterion, moves, and clicks through CDP, and then
     verifies the outcome: the page must have received the click, and
@@ -408,7 +444,7 @@ def run_goal_mode(
     steps: list[dict] = record["steps"]
 
     if topic is not None:
-        source_text, source_kind = gen.source_text_for_topic(topic, use_web=False)
+        source_text, source_kind = gen.source_text_for_topic(topic, use_web=None)
         generated = gen.generate_text(topic, source_text, count=5, seed=seed)
         record["generated"] = {
             "title": generated.title,

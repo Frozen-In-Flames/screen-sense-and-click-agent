@@ -48,8 +48,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_gen.add_argument("--sentences", type=int, default=5)
     p_gen.add_argument("--seed", type=int, default=None)
     p_gen.add_argument("--web", action="store_true",
-                       help="fetch source text via DuckDuckGo (no key); "
-                       "falls back to the local corpus on failure")
+                       help="force DuckDuckGo sourcing (no key) for any "
+                       "topic; by default a bundled topic uses its "
+                       "bundled corpus and any other topic fetches "
+                       "DuckDuckGo automatically")
     p_gen.add_argument("--source-file", default=None,
                        help="read source text from this file instead")
     p_gen.add_argument("--provenance", action="store_true",
@@ -120,7 +122,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
         source_kind = f"file {args.source_file}"
     else:
         source_text, source_kind = gen.source_text_for_topic(
-            args.topic, use_web=args.web
+            args.topic, use_web=True if args.web else None
         )
     generated = gen.generate_text(
         args.topic, source_text, count=args.sentences, seed=args.seed

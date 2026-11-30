@@ -10,7 +10,12 @@ Re-runs, from a clean checkout:
   5. the browser driver dry run against the demo page and the goal
      mode run against the goal test page, compared against
      results/browser_run.json and results/goal_run.json (skipped
-     with a printed note when no Chromium can launch).
+     with a printed note when no Chromium can launch),
+  6. the demo's record copies: docs/*.json must be byte-identical
+     to results/*.json, and results/web_run.json must be internally
+     consistent (its sentences traceable to its recorded fetched
+     text, its source naming DuckDuckGo). The web run itself is a
+     live-network record and is not re-fetched here.
 
 Every value is compared against the recorded runs. Any mismatch
 exits nonzero with the differing field named. Headline numbers are
@@ -79,8 +84,16 @@ def _reproduce_browser() -> str:
         expected = recorded_browser["dry_run"]
         if dry.loop.match is None or dry.loop.located is None:
             fail("browser.match", "a match", None)
+        # OCR boxes on a live-rendered page vary by a pixel between
+        # runs (measured across three recordings of this page:
+        # (723, 3649, 60x12), (722, 3648, 61x13), (722, 3649, 61x12)).
+        # The invariant is the same word located at the same place
+        # within OCR's own rounding, so geometry allows 2 px; the
+        # score below stays at 0.001. The canned-screen comparison in
+        # stage 2 is against a fixed PNG and stays exact.
         for field in ("x", "y", "width", "height"):
-            if getattr(dry.loop.located, field) != expected["located"][field]:
+            if abs(getattr(dry.loop.located, field)
+                   - expected["located"][field]) > 2:
                 fail(f"browser.located.{field}", expected["located"][field],
                      getattr(dry.loop.located, field))
         if abs(dry.loop.located.score - expected["located"]["score"]) > 0.001:
@@ -194,6 +207,38 @@ def main() -> int:
 
     # 5. Browser driver and goal mode recorded runs.
     browser_note = _reproduce_browser()
+
+    # 6. Demo record copies and the web run's internal consistency.
+    for name in ("recorded_run.json", "web_run.json",
+                 "browser_run.json", "goal_run.json"):
+        original = (ROOT / "results" / name).read_bytes()
+        copy = (ROOT / "docs" / name).read_bytes()
+        if copy != original:
+            fail(f"docs.{name}", "byte-identical to results/",
+                 "differs; re-copy the record into docs/")
+    web = json.loads((ROOT / "results" / "web_run.json").read_text(
+        encoding="utf-8"))
+    if "DuckDuckGo" not in web["source"]:
+        fail("web_run.source", "names DuckDuckGo", web["source"])
+    from screen_sense.generator import GeneratedSentence, GeneratedText
+    rebuilt = GeneratedText(
+        title=web["topic"].title(),
+        byline="Aries Hilton",
+        sentences=[
+            GeneratedSentence(p["sentence"], p["noun_phrase"],
+                              p["verb_phrase"])
+            for p in web["provenance"]
+        ],
+    )
+    if not gen.verify_traceability(rebuilt, web["fetched_text"]):
+        fail("web_run.traceable", True, False)
+    if [s.sentence for s in rebuilt.sentences] != web["sentences"]:
+        fail("web_run.sentences", web["sentences"],
+             [s.sentence for s in rebuilt.sentences])
+    print(f"  web run: topic {web['topic']!r}, source {web['source']}, "
+          f"{web['noun_phrase_count']} noun phrases, "
+          f"{web['verb_phrase_count']} verb phrases, traceable True "
+          f"(recorded live fetch, checked offline)")
 
     print("Reproduce OK: no drift from results/recorded_run.json")
     if browser_note:

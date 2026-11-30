@@ -1,0 +1,102 @@
+"""Screen sense: OCR a screen image and find a criterion in it.
+
+Steps 3 to 5 of the article's eight-step loop, fixed where the article
+does not run as-is:
+
+* The article passes raw downloaded bytes to ``Image.open``; a file path
+  or a ``BytesIO`` stream is required. This module loads from a path.
+* The article describes ``pytesseract.image_to_string`` as "defined
+  earlier" but never defines it. This module uses ``pytesseract`` plus
+  ``image_to_data`` so every match carries its bounding box.
+* The article sets ``best_match`` to an image URL string and passes it
+  to ``locateOnScreen``, which needs a local image file. Here the match
+  is a word with a bounding box on the loaded screen image, and the
+  template handed to the locator is a crop of that box (see act.py).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+import pytesseract
+from PIL import Image
+
+
+@dataclass
+class OcrWord:
+    """One OCR word with its bounding box on the screen image."""
+
+    text: str
+    x: int
+    y: int
+    width: int
+    height: int
+    confidence: float
+
+    @property
+    def center(self) -> tuple[int, int]:
+        return (self.x + self.width // 2, self.y + self.height // 2)
+
+    def as_dict(self) -> dict:
+        return {
+            "text": self.text,
+            "x": self.x,
+            "y": self.y,
+            "width": self.width,
+            "height": self.height,
+            "confidence": round(self.confidence, 1),
+            "center": list(self.center),
+        }
+
+
+def ocr_words(image_path: str) -> list[OcrWord]:
+    """Run Tesseract on ``image_path`` and return every word with a box."""
+    image = Image.open(image_path)
+    data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
+    words: list[OcrWord] = []
+    for i, text in enumerate(data["text"]):
+        text = text.strip()
+        if not text:
+            continue
+        try:
+            confidence = float(data["conf"][i])
+        except (ValueError, TypeError):
+            confidence = -1.0
+        words.append(
+            OcrWord(
+                text=text,
+                x=int(data["left"][i]),
+                y=int(data["top"][i]),
+                width=int(data["width"][i]),
+                height=int(data["height"][i]),
+                confidence=confidence,
+            )
+        )
+    return words
+
+
+def ocr_text(image_path: str) -> str:
+    """Plain OCR text of ``image_path`` (step 4 of the loop)."""
+    return pytesseract.image_to_string(Image.open(image_path))
+
+
+def find_criterion(
+    words: list[OcrWord], criterion: str, regex: bool = False
+) -> OcrWord | None:
+    """Find the best match for ``criterion`` among OCR words.
+
+    Substring match (case-insensitive) by default, or a regex search
+    with ``regex=True``. Best match is the highest-confidence match,
+    first occurrence breaking ties. Returns None when nothing matches.
+    """
+    matches: list[OcrWord] = []
+    if regex:
+        pattern = re.compile(criterion, re.IGNORECASE)
+        matches = [w for w in words if pattern.search(w.text)]
+    else:
+        needle = criterion.lower()
+        matches = [w for w in words if needle in w.text.lower()]
+    if not matches:
+        return None
+    return max(matches, key=lambda w: (w.confidence, -words.index(w)))

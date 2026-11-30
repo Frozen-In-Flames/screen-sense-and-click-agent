@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Sense and Click Agent</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 860px;
+    margin: 0 auto; padding: 24px 16px; line-height: 1.55; color: #1a1a1a; }
+  h1 { font-size: 1.6em; }
+  h2 { margin-top: 2em; border-top: 1px solid #ccc; padding-top: 1em; }
+  .notice { background: #fff4d6; border: 1px solid #d9a400; padding: 12px 14px;
+    border-radius: 6px; }
+  .screen-wrap { position: relative; display: inline-block; max-width: 100%; }
+  .screen-wrap img { display: block; max-width: 100%; height: auto; }
+  .bbox { position: absolute; border: 3px solid #d62728; box-sizing: border-box;
+    left: 7.75%; top: 21.25%; width: 16.25%; height: 6.75%; }
+  .bbox-label { position: absolute; left: 7.75%; top: 14.5%;
+    background: #d62728; color: #fff; font-size: 12px; padding: 1px 6px;
+    border-radius: 3px; white-space: nowrap; }
+  table { border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+  th { background: #f0f0f0; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
+  .np { background: #cfe8ff; padding: 0 2px; border-radius: 2px; }
+  .vp { background: #d9f2d0; padding: 0 2px; border-radius: 2px; }
+  input[type=text], input[type=number] { padding: 6px; font-size: 1em; }
+  button { padding: 7px 16px; font-size: 1em; cursor: pointer; }
+  #gen-output p { margin: 0.4em 0; }
+  .small { color: #555; font-size: 0.9em; }
+  .legend span { display: inline-block; margin-right: 14px; }
+</style>
+</head>
+<body>
+<h1>Screen Sense and Click Agent</h1>
+<p>A desktop sense-and-act tool: it senses the screen with OCR, finds a
+word, and clicks it. It implements the eight-step see-and-click loop from
+Aries Hilton's Astral Gateway article "Teaching AI To Sense" (edition 158,
+May 9, 2023), fixed where the article's code does not run as-is.</p>
+<p>Repo: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent">Frozen-In-Flames/screen-sense-and-click-agent</a>
+| Release: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/releases/tag/v1.0.0">v1.0.0</a></p>
+
+<h2>Simulated loop on a canned screen</h2>
+<div class="notice"><strong>Simulated.</strong> This page runs the loop on a
+canned screen image, because a web page cannot drive the visitor's mouse.
+Every value below comes from a recorded run of the Python tool shipped in
+the repo (<a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/results/recorded_run.json">results/recorded_run.json</a>).
+Nothing on this page clicks anything.</div>
+<p>The canned screen, with the matched word boxed in red:</p>
+<div class="screen-wrap">
+  <img src="canned_screen.png" alt="Canned screen image showing a desktop with menu items Settings, Files, Music, Photos" width="800" height="400">
+  <div class="bbox" aria-hidden="true"></div>
+  <div class="bbox-label" aria-hidden="true">Settings (62, 85, 130, 27)</div>
+</div>
+<table>
+  <tr><th>Step</th><th>Value</th><th>Parameter</th></tr>
+  <tr><td>Screen image</td><td>docs/canned_screen.png</td><td>800 by 400 pixels</td></tr>
+  <tr><td>OCR words read</td><td>6: My, Desktop, Settings, Files, Music, Photos</td><td>Tesseract 5.3.4 via pytesseract</td></tr>
+  <tr><td>Criterion</td><td>Settings</td><td>substring match, case-insensitive</td></tr>
+  <tr><td>Best match</td><td>"Settings" at box (62, 85, 130, 27)</td><td>confidence 96.0</td></tr>
+  <tr><td>Template located</td><td>at (62, 85), score 1.0000</td><td>threshold 0.9, NumPy NCC</td></tr>
+  <tr><td>Would move to</td><td>(127, 98)</td><td>0.5 seconds, easeInOutQuad</td></tr>
+  <tr><td>Would click at</td><td>(127, 98)</td><td>left button, 1 click</td></tr>
+  <tr><td>Actually clicked</td><td>No. Dry run: 0 moves, 0 clicks.</td><td>default mode; --click was not passed</td></tr>
+</table>
+<p>Reproduce it from a clean checkout:</p>
+<p><code>python scripts/reproduce.py</code> (see
+<a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/REPRODUCING.md">REPRODUCING.md</a>)</p>
+
+<h2>Live text generator (browser port)</h2>
+<p>This is a live in-browser port of the repo's NLTK topic text generator.
+It recombines a noun phrase and a verb phrase from the bundled corpus into
+each sentence. The browser port uses simplified part-of-speech tagging
+(a word list plus suffix rules); the
+<a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/src/screen_sense/generator.py">Python original</a>
+uses NLTK tokenization, tagging, and chunking. Every sentence below is
+traceable: its noun phrase (blue) and verb phrase (green) both occur in
+the source text.</p>
+<p class="legend"><span><span class="np">noun phrase</span></span>
+<span><span class="vp">verb phrase</span></span></p>
+<label>Topic: <input type="text" id="topic" value="space exploration" size="24"></label>
+<label>Seed: <input type="number" id="seed" value="7" min="0" style="width: 70px"></label>
+<button id="generate-btn">Generate</button>
+<div id="gen-output"></div>
+<p class="small">Source: the bundled local corpus
+(corpus/space_exploration.txt). The Python tool also accepts a
+<code>--web</code> flag for a key-free DuckDuckGo source; the browser port
+uses the bundled corpus only.</p>
+
+<h2>Safety</h2>
+<p>Dry run is the default: locate and report, never click. A real click
+needs an explicit <code>--click</code> flag with a target region, and the
+tool never runs unsupervised against a live desktop.</p>
+
+<script src="generator.js"></script>
+</body>
+</html>

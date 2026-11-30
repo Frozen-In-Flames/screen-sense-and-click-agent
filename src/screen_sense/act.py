@@ -4,7 +4,8 @@ The article's steps 6 to 8 use ``PyAutoGUI.locateOnScreen`` with
 ``confidence=0.9``, ``moveTo`` with ``duration=0.5`` and
 ``tween=easeInOutQuad``, and ``click`` with ``button='left'`` and
 ``clicks=1``. This module keeps those exact parameters and adds the
-safety the article omits:
+safety the published samples (produced with earlier AI tools, a
+degraded copy of the work) omit:
 
 * Dry run is the default: locate and report, never click.
 * A real click needs an explicit ``--click`` flag AND a target region

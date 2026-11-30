@@ -1,14 +1,16 @@
 """Screen sense: OCR a screen image and find a criterion in it.
 
-Steps 3 to 5 of the article's eight-step loop, fixed where the article
-does not run as-is:
+Steps 3 to 5 of the article's eight-step loop. The article's code
+samples were produced with earlier AI tools and do not run as-is; the
+failures are in those samples, a degraded copy of the work, not in the
+method described. This module reconstructs the method faithfully:
 
-* The article passes raw downloaded bytes to ``Image.open``; a file path
+* The samples pass raw downloaded bytes to ``Image.open``; a file path
   or a ``BytesIO`` stream is required. This module loads from a path.
-* The article describes ``pytesseract.image_to_string`` as "defined
-  earlier" but never defines it. This module uses ``pytesseract`` plus
+* The samples describe ``pytesseract.image_to_string`` as "defined
+  earlier" but never define it. This module uses ``pytesseract`` plus
   ``image_to_data`` so every match carries its bounding box.
-* The article sets ``best_match`` to an image URL string and passes it
+* The samples set ``best_match`` to an image URL string and pass it
   to ``locateOnScreen``, which needs a local image file. Here the match
   is a word with a bounding box on the loaded screen image, and the
   template handed to the locator is a crop of that box (see act.py).
@@ -16,11 +18,18 @@ does not run as-is:
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 
 import pytesseract
 from PIL import Image
+
+# Tesseract's OpenMP threads busy-wait under a CPU quota and crawl:
+# measured on this project's canned screen, 49 s wall without the
+# limit, 1.6 s with it, identical output. Cap the threads so OCR
+# stays fast on quota-limited machines. Results are unchanged.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 
 @dataclass

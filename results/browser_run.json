@@ -1,0 +1,106 @@
+{
+ "target": "docs/index.html served locally",
+ "criterion": "Settings",
+ "dry_run": {
+  "criterion": "Settings",
+  "ocr_text": "Screen Sense and Click Agent Repo: Frozen-In-Flames/screen-sense-and-click-agent | Release: v\u2019 The proposition (May 9, 2023). \"Teaching AI To Sense\", Astral Gateway edition 158, by Aries Hilton, describes one system, not three utilities: from a single topic it sources its own inputs, generates language about the topic, sees a screen, and touches it, ending in a real mouse move and click. Sense, language, and actuation closed in one self-sourcing loop, assembled from free off-the-shelf Python libraries, in May 2023, before \"computer use\u201d existed as a product category. This repo builds that system faithfully: one agent that reads, writes, sees, and touches. The article's code samples, produced with earlier AI tools, do not run as-is; the failures are in those samples, a degraded copy of the work, and this build fixes them, reconstructing the method the article describes. Run the whole loop One continuous run of the chain on this page: the language step generates text on the topic, the goal layer parses two goals and derives their order, the screen is sensed, the target is located, the cursor moves, and the click lands. The move and click run live in this page through the page's own event path, the same synthetic input path browser automation dispatches (CDP Input events); the cursor is a page element, so this does not move your physical mouse. The repo's Python browser driver and goal mode run the same chain in a real Chromium, moving its mouse through CDP, and verify the outcome. Topic: | music production I Run the whole loop Not run yet. The canned screen, with the matched word boxed in red: My Desktop Files Music Photos Sense and locate values in the run above are the recorded ones from the Python tool (this static page carries no OCR engine). The recorded run: Step Value Parameter Screen image docs/canned_screen.png 800 by 400 pixels OCRwords read _ 6: My, Desktop, Settings, Files, Music, Photos Tesseract 5.3.4 via pytesseract Criterion Settings substring match, case-insensitive Best match \"Settings\" at box (62, 85, 130, 27) confidence 96.0 Template located _ at (62, 85), score 1.0000 threshold 0.9, NumPy NCC Would moveto (127, 98) 0.5 seconds, easeInOutQuad Would click at (127, 98) left button, 1 click Actually clicked No. Dry run: 0 moves, 0 clicks. default mode; --click was not passed Reproduce it from a clean checkout: python scripts/reproduce. py (see REPRODUCING.md) The language step, on its own This is a live in-browser port of the repo's NLTK topic text generator. It recombines a noun phrase and a verb phrase from the corpus the topic selects into each sentence. The browser port uses simplified part-of-speech tagging (a word list plus suffix rules); the Python original uses NLTK tokenization, tagging, and chunking. Every sentence below is traceable: its noun phrase (blue) and verb phrase (green) both occur in the source text. The same phrase machinery parses goals in goal mode: the layer that generates sentences is the layer that reads the task. noun phrase _verb phrase Topic: | space exploration I Generate Topic \"space exploration\u201d selected the bundled space exploration corpus (corpus/space_exploration.txt). Space Exploration By Aries Hilton Space exploration study the planets the Moon and the distant stars. water ice from absorb the shock of touchdown on rocky ground. launches around resolve through the atmosphere. the surface of Mars and circles Earth every ninety minutes while crews. the planets map the cosmic microwave background to. 64 noun phrases, 29 verb phrases extracted from the space exploration corpus; seed 7; every noun phrase and verb phrase above occurs in the source text. Source: the bundled space exploration corpus (corpus/space_exploration.txt). The Python tool also accepts a -web flag for a key-free DuckDuckGo source and selects among the same bundled corpora by topic. Bundled topics: space exploration, music production, gardening. The topic selects the corpus the sentences are recombined from; the note under the button states which corpus was selected. A topic with no bundled corpus falls back to the default space exploration corpus, and the note says so. (v1.0.0 ignored the topic and always used the space corpus; that was the defect reported on this page on Nov 30, 2026, fixed in v1.1.0.) Bounds Dry run is the default everywhere: locate and report, never click. A real click needs an explicit flag ( --click on the desktop path, --execute in goal mode) with a target region. Goal mode acts only inside its given goals and page, never types (so it cannot enter credentials), and has no purchase path: it clicks located words, nothing else. What it is, stated positively: an unsupervised goal-driven agent that completes the assigned task and verifies its own result. No consciousness is claimed, because none is needed for the claim being made.",
+  "match": {
+   "text": "Settings,",
+   "x": 350,
+   "y": 1352,
+   "width": 64,
+   "height": 16,
+   "confidence": 95.0,
+   "center": [
+    382,
+    1360
+   ]
+  },
+  "located": {
+   "x": 350,
+   "y": 1352,
+   "width": 64,
+   "height": 16,
+   "score": 1.0,
+   "center": [
+    382,
+    1360
+   ]
+  },
+  "clicked": false,
+  "would_move_to": [
+   382,
+   1360
+  ],
+  "would_click_at": [
+   382,
+   1360
+  ],
+  "steps": [
+   "1. image search: skipped (target page supplied)",
+   "2. download: skipped (target page supplied)",
+   "3. captured page screenshot (1000x2849)",
+   "4. OCR read 785 words",
+   "5. best match 'Settings,' at box (350, 1352, 64, 16)",
+   "6. located at (350, 1352) score 1.0000 (threshold 0.9)",
+   "7-8. dry run: would move to (382, 1360) and click, not executed (pass --click with --region to click)"
+  ],
+  "url": "http://127.0.0.1:36415/docs/index.html",
+  "page_clicks": [],
+  "element_at_point": "td: 6: My, Desktop, Settings, Files, Music, Photos"
+ },
+ "click_run": {
+  "criterion": "Settings",
+  "ocr_text": "Screen Sense and Click Agent Repo: Frozen-In-Flames/screen-sense-and-click-agent | Release: v\u2019 The proposition (May 9, 2023). \"Teaching AI To Sense\", Astral Gateway edition 158, by Aries Hilton, describes one system, not three utilities: from a single topic it sources its own inputs, generates language about the topic, sees a screen, and touches it, ending in a real mouse move and click. Sense, language, and actuation closed in one self-sourcing loop, assembled from free off-the-shelf Python libraries, in May 2023, before \"computer use\u201d existed as a product category. This repo builds that system faithfully: one agent that reads, writes, sees, and touches. The article's code samples, produced with earlier AI tools, do not run as-is; the failures are in those samples, a degraded copy of the work, and this build fixes them, reconstructing the method the article describes. Run the whole loop One continuous run of the chain on this page: the language step generates text on the topic, the goal layer parses two goals and derives their order, the screen is sensed, the target is located, the cursor moves, and the click lands. The move and click run live in this page through the page's own event path, the same synthetic input path browser automation dispatches (CDP Input events); the cursor is a page element, so this does not move your physical mouse. The repo's Python browser driver and goal mode run the same chain in a real Chromium, moving its mouse through CDP, and verify the outcome. Topic: | music production I Run the whole loop Not run yet. The canned screen, with the matched word boxed in red: My Desktop Files Music Photos Sense and locate values in the run above are the recorded ones from the Python tool (this static page carries no OCR engine). The recorded run: Step Value Parameter Screen image docs/canned_screen.png 800 by 400 pixels OCRwords read _ 6: My, Desktop, Settings, Files, Music, Photos Tesseract 5.3.4 via pytesseract Criterion Settings substring match, case-insensitive Best match \"Settings\" at box (62, 85, 130, 27) confidence 96.0 Template located _ at (62, 85), score 1.0000 threshold 0.9, NumPy NCC Would moveto (127, 98) 0.5 seconds, easeInOutQuad Would click at (127, 98) left button, 1 click Actually clicked No. Dry run: 0 moves, 0 clicks. default mode; --click was not passed Reproduce it from a clean checkout: python scripts/reproduce. py (see REPRODUCING.md) The language step, on its own This is a live in-browser port of the repo's NLTK topic text generator. It recombines a noun phrase and a verb phrase from the corpus the topic selects into each sentence. The browser port uses simplified part-of-speech tagging (a word list plus suffix rules); the Python original uses NLTK tokenization, tagging, and chunking. Every sentence below is traceable: its noun phrase (blue) and verb phrase (green) both occur in the source text. The same phrase machinery parses goals in goal mode: the layer that generates sentences is the layer that reads the task. noun phrase _verb phrase Topic: | space exploration I Generate Topic \"space exploration\u201d selected the bundled space exploration corpus (corpus/space_exploration.txt). Space Exploration By Aries Hilton Space exploration study the planets the Moon and the distant stars. water ice from absorb the shock of touchdown on rocky ground. launches around resolve through the atmosphere. the surface of Mars and circles Earth every ninety minutes while crews. the planets map the cosmic microwave background to. 64 noun phrases, 29 verb phrases extracted from the space exploration corpus; seed 7; every noun phrase and verb phrase above occurs in the source text. Source: the bundled space exploration corpus (corpus/space_exploration.txt). The Python tool also accepts a -web flag for a key-free DuckDuckGo source and selects among the same bundled corpora by topic. Bundled topics: space exploration, music production, gardening. The topic selects the corpus the sentences are recombined from; the note under the button states which corpus was selected. A topic with no bundled corpus falls back to the default space exploration corpus, and the note says so. (v1.0.0 ignored the topic and always used the space corpus; that was the defect reported on this page on Nov 30, 2026, fixed in v1.1.0.) Bounds Dry run is the default everywhere: locate and report, never click. A real click needs an explicit flag ( --click on the desktop path, --execute in goal mode) with a target region. Goal mode acts only inside its given goals and page, never types (so it cannot enter credentials), and has no purchase path: it clicks located words, nothing else. What it is, stated positively: an unsupervised goal-driven agent that completes the assigned task and verifies its own result. No consciousness is claimed, because none is needed for the claim being made.",
+  "match": {
+   "text": "Settings,",
+   "x": 350,
+   "y": 1352,
+   "width": 64,
+   "height": 16,
+   "confidence": 95.0,
+   "center": [
+    382,
+    1360
+   ]
+  },
+  "located": {
+   "x": 350,
+   "y": 1352,
+   "width": 64,
+   "height": 16,
+   "score": 1.0,
+   "center": [
+    382,
+    1360
+   ]
+  },
+  "clicked": true,
+  "would_move_to": [
+   382,
+   1360
+  ],
+  "would_click_at": [
+   382,
+   1360
+  ],
+  "steps": [
+   "1. image search: skipped (target page supplied)",
+   "2. download: skipped (target page supplied)",
+   "3. captured page screenshot (1000x2849)",
+   "4. OCR read 785 words",
+   "5. best match 'Settings,' at box (350, 1352, 64, 16)",
+   "6. located at (350, 1352) score 1.0000 (threshold 0.9)",
+   "7. scrolled; moving to viewport point (382, 450) in 0.5s",
+   "8. clicked left button, 1 click"
+  ],
+  "url": "http://127.0.0.1:36415/docs/index.html",
+  "page_clicks": [
+   [
+    382,
+    450
+   ]
+  ],
+  "element_at_point": "td: 6: My, Desktop, Settings, Files, Music, Photos"
+ }
+}

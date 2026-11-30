@@ -1,6 +1,6 @@
 # Screen Sense and Click Agent v1.0.0
 
-First release. A desktop sense-and-act tool: it senses the screen with OCR, finds a word, and clicks it. It implements the eight-step see-and-click loop from the Astral Gateway article "Teaching AI To Sense" (edition 158, May 9, 2023), fixed where the article's code does not run as-is, plus the article's NLTK topic text generator with traceable phrase provenance.
+First release. A desktop sense-and-act tool: it senses the screen with OCR, finds a word, and clicks it. It implements the eight-step see-and-click loop from the Astral Gateway article "Teaching AI To Sense" (edition 158, May 9, 2023), plus the article's NLTK topic text generator with traceable phrase provenance. The article's code samples, produced with earlier AI tools, do not run as-is; the failures are in those samples, and this build fixes them.
 
 ## What is new
 
@@ -11,7 +11,7 @@ First release. A desktop sense-and-act tool: it senses the screen with OCR, find
 
 ## Why it was added
 
-The article described a see-and-click loop and a phrase-recombination generator, but its code does not run as-is. This build makes both real and measurable: the fixes are listed in the README and module docstrings, and every headline number comes from a recorded run that the reproduce script re-checks end to end.
+The article described a see-and-click loop and a phrase-recombination generator. Its code samples, produced with earlier AI tools, do not run as-is; the failures are in those samples, a degraded copy of the work, not in the method described. This build makes the method real and measurable: the fixes are listed in the README and module docstrings, and every headline number comes from a recorded run that the reproduce script re-checks end to end.
 
 ## Measured results
 
@@ -23,8 +23,10 @@ Recorded run, reproduced from a clean checkout by `python scripts/reproduce.py`:
 
 ## Honest limits
 
-It does not use the Bing Search API or any paid API and never asks for an API key; the default text source is a bundled local corpus, and `--web` uses a key-free DuckDuckGo HTML search with local-corpus fallback. It does not search the live web for images; the vision half works on a screenshot or a supplied image file. It does not run unsupervised against a live desktop: dry run is the default. It does not claim consciousness, sentience, or agency; it executes one instructed locate-and-click, and the copy says exactly that.
+It does not use the Bing Search API or any paid API and never asks for an API key; the default text source is a bundled local corpus, and `--web` uses a key-free DuckDuckGo HTML search with local-corpus fallback. It does not search the live web for images; the vision half works on a screenshot or a supplied image file. It does not run unsupervised against a live desktop: dry run is the default. What it is, stated positively: a sense-and-act tool that finds a word on a screen and reports exactly where it would click, clicking only under an explicit flag with a target region. No consciousness is claimed, because none is needed for the claim being made.
 
 ## Licence
 
 Apache-2.0.
+
+*Copy corrected Nov 30, 2026: the original notes framed the failures in the article's code samples as the article's own. The samples were produced with earlier AI tools; the failures are theirs, and the wording above now attributes them correctly. No measured results changed.*

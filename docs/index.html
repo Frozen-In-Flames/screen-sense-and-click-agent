@@ -11,13 +11,25 @@
   h2 { margin-top: 2em; border-top: 1px solid #ccc; padding-top: 1em; }
   .notice { background: #fff4d6; border: 1px solid #d9a400; padding: 12px 14px;
     border-radius: 6px; }
+  .proposition { background: #e8f3ff; border: 1px solid #3570b0; padding: 12px 14px;
+    border-radius: 6px; }
   .screen-wrap { position: relative; display: inline-block; max-width: 100%; }
   .screen-wrap img { display: block; max-width: 100%; height: auto; }
   .bbox { position: absolute; border: 3px solid #d62728; box-sizing: border-box;
     left: 7.75%; top: 21.25%; width: 16.25%; height: 6.75%; }
+  .bbox.clicked { background: rgba(214, 39, 40, 0.25); }
   .bbox-label { position: absolute; left: 7.75%; top: 14.5%;
     background: #d62728; color: #fff; font-size: 12px; padding: 1px 6px;
     border-radius: 3px; white-space: nowrap; }
+  #loop-cursor { position: absolute; display: none; width: 22px; height: 22px;
+    margin: -2px 0 0 -3px; pointer-events: none; z-index: 5;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+  .click-ripple { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border: 3px solid #d62728; border-radius: 50%; pointer-events: none; z-index: 4;
+    animation: ripple 0.9s ease-out forwards; }
+  @keyframes ripple { from { transform: scale(0.4); opacity: 1; }
+    to { transform: scale(3.2); opacity: 0; } }
+  #loop-log { margin: 0.4em 0; padding-left: 1.4em; }
   table { border-collapse: collapse; margin: 12px 0; }
   th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
   th { background: #f0f0f0; }
@@ -33,25 +45,50 @@
 </head>
 <body>
 <h1>Screen Sense and Click Agent</h1>
-<p>A desktop sense-and-act tool: it senses the screen with OCR, finds a
-word, and clicks it. It implements the eight-step see-and-click loop from
-Aries Hilton's Astral Gateway article "Teaching AI To Sense" (edition 158,
-May 9, 2023), fixed where the article's code does not run as-is.</p>
 <p>Repo: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent">Frozen-In-Flames/screen-sense-and-click-agent</a>
-| Release: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/releases/tag/v1.0.0">v1.0.0</a></p>
+| Release: <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/releases/tag/v1.1.0">v1.1.0</a></p>
 
-<h2>Simulated loop on a canned screen</h2>
-<div class="notice"><strong>Simulated.</strong> This page runs the loop on a
-canned screen image, because a web page cannot drive the visitor's mouse.
-Every value below comes from a recorded run of the Python tool shipped in
-the repo (<a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/results/recorded_run.json">results/recorded_run.json</a>).
-Nothing on this page clicks anything.</div>
-<p>The canned screen, with the matched word boxed in red:</p>
-<div class="screen-wrap">
-  <img src="canned_screen.png" alt="Canned screen image showing a desktop with menu items Settings, Files, Music, Photos" width="800" height="400">
-  <div class="bbox" aria-hidden="true"></div>
-  <div class="bbox-label" aria-hidden="true">Settings (62, 85, 130, 27)</div>
+<div class="proposition">
+<p><strong>The proposition (May 9, 2023).</strong> "Teaching AI To Sense",
+Astral Gateway edition 158, by Aries Hilton, describes one system, not
+three utilities: from a single topic it sources its own inputs, generates
+language about the topic, sees a screen, and touches it, ending in a real
+mouse move and click. Sense, language, and actuation closed in one
+self-sourcing loop, assembled from free off-the-shelf Python libraries,
+in May 2023, before "computer use" existed as a product category. This
+repo builds that system faithfully: one agent that reads, writes, sees,
+and touches. The article's code samples, produced with earlier AI tools,
+do not run as-is; the failures are in those samples, a degraded copy of
+the work, and this build fixes them, reconstructing the method the
+article describes.</p>
 </div>
+
+<h2>Run the whole loop</h2>
+<p>One continuous run of the chain on this page: the language step
+generates text on the topic, the goal layer parses two goals and derives
+their order, the screen is sensed, the target is located, the cursor
+moves, and the click lands. The move and click run live in this page
+through the page's own event path, the same synthetic input path
+browser automation dispatches (CDP Input events); the cursor is a page
+element, so this does not move your physical mouse. The repo's Python
+browser driver and goal mode run the same chain in a real Chromium,
+moving its mouse through CDP, and verify the outcome.</p>
+<label>Topic: <input type="text" id="chain-topic" value="music production" size="24"></label>
+<button id="run-loop-btn">Run the whole loop</button>
+<span id="loop-status" class="small">Not run yet.</span>
+<div id="chain-language"></div>
+<div id="chain-goals"></div>
+<p>The canned screen, with the matched word boxed in red:</p>
+<div class="screen-wrap" id="screen-wrap">
+  <img src="canned_screen.png" alt="Canned screen image showing a desktop with menu items Settings, Files, Music, Photos" width="800" height="400">
+  <div class="bbox" id="loop-bbox" aria-hidden="true"></div>
+  <div class="bbox-label" aria-hidden="true">Settings (62, 85, 130, 27)</div>
+  <div id="loop-cursor" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 2 L20 12 L12.5 13.5 L15.5 21 L12.5 22.5 L9.5 14.5 L4 19 Z" fill="#111" stroke="#fff" stroke-width="1.4"/></svg></div>
+</div>
+<ol id="loop-log" class="small"></ol>
+<p class="small">Sense and locate values in the run above are the recorded
+ones from the Python tool (this static page carries no OCR engine). The
+recorded run:</p>
 <table>
   <tr><th>Step</th><th>Value</th><th>Parameter</th></tr>
   <tr><td>Screen image</td><td>docs/canned_screen.png</td><td>800 by 400 pixels</td></tr>
@@ -67,31 +104,47 @@ Nothing on this page clicks anything.</div>
 <p><code>python scripts/reproduce.py</code> (see
 <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/REPRODUCING.md">REPRODUCING.md</a>)</p>
 
-<h2>Live text generator (browser port)</h2>
+<h2>The language step, on its own</h2>
 <p>This is a live in-browser port of the repo's NLTK topic text generator.
-It recombines a noun phrase and a verb phrase from the bundled corpus into
-each sentence. The browser port uses simplified part-of-speech tagging
-(a word list plus suffix rules); the
+It recombines a noun phrase and a verb phrase from the corpus the topic
+selects into each sentence. The browser port uses simplified
+part-of-speech tagging (a word list plus suffix rules); the
 <a href="https://github.com/Frozen-In-Flames/screen-sense-and-click-agent/blob/main/src/screen_sense/generator.py">Python original</a>
 uses NLTK tokenization, tagging, and chunking. Every sentence below is
 traceable: its noun phrase (blue) and verb phrase (green) both occur in
-the source text.</p>
+the source text. The same phrase machinery parses goals in goal mode:
+the layer that generates sentences is the layer that reads the task.</p>
 <p class="legend"><span><span class="np">noun phrase</span></span>
 <span><span class="vp">verb phrase</span></span></p>
 <label>Topic: <input type="text" id="topic" value="space exploration" size="24"></label>
 <label>Seed: <input type="number" id="seed" value="7" min="0" style="width: 70px"></label>
 <button id="generate-btn">Generate</button>
+<p id="corpus-note" class="small"></p>
 <div id="gen-output"></div>
-<p class="small">Source: the bundled local corpus
+<p class="small" id="source-line">Source: the bundled local corpus
 (corpus/space_exploration.txt). The Python tool also accepts a
 <code>--web</code> flag for a key-free DuckDuckGo source; the browser port
-uses the bundled corpus only.</p>
+uses the bundled corpora only.</p>
+<p class="small">Bundled topics: space exploration, music production,
+gardening. The topic selects the corpus the sentences are recombined
+from; the note under the button states which corpus was selected. A
+topic with no bundled corpus falls back to the default space
+exploration corpus, and the note says so. (v1.0.0 ignored the topic and
+always used the space corpus; that was the defect reported on this page
+on Nov 30, 2026, fixed in v1.1.0.)</p>
 
-<h2>Safety</h2>
-<p>Dry run is the default: locate and report, never click. A real click
-needs an explicit <code>--click</code> flag with a target region, and the
-tool never runs unsupervised against a live desktop.</p>
+<h2>Bounds</h2>
+<p>Dry run is the default everywhere: locate and report, never click.
+A real click needs an explicit flag (<code>--click</code> on the desktop
+path, <code>--execute</code> in goal mode) with a target region. Goal
+mode acts only inside its given goals and page, never types (so it
+cannot enter credentials), and has no purchase path: it clicks located
+words, nothing else. What it is, stated positively: an unsupervised
+goal-driven agent that completes the assigned task and verifies its own
+result. No consciousness is claimed, because none is needed for the
+claim being made.</p>
 
 <script src="generator.js"></script>
+<script src="loop.js"></script>
 </body>
 </html>

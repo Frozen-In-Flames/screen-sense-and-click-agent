@@ -11,39 +11,144 @@
  * shape, but tags with a small word list plus suffix rules instead of
  * NLTK. Outputs therefore differ from the Python tool; both are
  * traceable, since every phrase is extracted from the source text.
+ *
+ * v1.1.0 fix: the topic now selects the corpus. v1.0.0 tokenized one
+ * hardcoded space exploration corpus no matter what topic was typed;
+ * the topic only changed the title, so Generate appeared to do nothing
+ * (reported by Aries Hilton on the live demo, Nov 30, 2026). Each
+ * bundled corpus below matches a file in the repo's corpus/ directory,
+ * and the page states which corpus a topic selected. An unmatched
+ * topic falls back to the default corpus with a visible note, never a
+ * silent swap.
  */
 
-const CORPUS = [
-  "Space exploration sends people and machines beyond Earth to study the planets, the Moon, and the distant stars.",
-  "Rockets carry heavy payloads into orbit with controlled bursts of thrust.",
-  "Engineers test heat shields in wind tunnels before every crewed flight.",
-  "Astronauts train for years in simulators that copy the silence and weightlessness of orbit.",
-  "The International Space Station circles Earth every ninety minutes while crews run experiments in microgravity.",
-  "Scientists grow crystals in orbit that cannot form under gravity on the ground.",
-  "Telescopes in space watch galaxies that ground instruments cannot resolve through the atmosphere.",
-  "Rovers drive across the surface of Mars and send back photographs of ancient riverbeds.",
-  "Mission planners schedule launches around narrow windows when the planets align.",
-  "Fuel tanks hold cryogenic propellants at temperatures far below freezing.",
-  "Navigation teams track each spacecraft with radio signals that take minutes to cross the solar system.",
-  "Engineers design landers with legs that absorb the shock of touchdown on rocky ground.",
-  "Astronomers map the cosmic microwave background to measure the age of the universe.",
-  "Robotic probes fly past Jupiter and photograph storms larger than Earth.",
-  "The Moon keeps a record of impacts in craters that never erode without wind or rain.",
-  "Future crews will build habitats from lunar soil and harvest water ice from shadowed craters."
-].join(" ");
+const CORPORA = {
+  "space exploration": {
+    file: "corpus/space_exploration.txt",
+    label: "space exploration",
+    text: [
+      "Space exploration sends people and machines beyond Earth to study the planets, the Moon, and the distant stars.",
+      "Rockets carry heavy payloads into orbit with controlled bursts of thrust.",
+      "Engineers test heat shields in wind tunnels before every crewed flight.",
+      "Astronauts train for years in simulators that copy the silence and weightlessness of orbit.",
+      "The International Space Station circles Earth every ninety minutes while crews run experiments in microgravity.",
+      "Scientists grow crystals in orbit that cannot form under gravity on the ground.",
+      "Telescopes in space watch galaxies that ground instruments cannot resolve through the atmosphere.",
+      "Rovers drive across the surface of Mars and send back photographs of ancient riverbeds.",
+      "Mission planners schedule launches around narrow windows when the planets align.",
+      "Fuel tanks hold cryogenic propellants at temperatures far below freezing.",
+      "Navigation teams track each spacecraft with radio signals that take minutes to cross the solar system.",
+      "Engineers design landers with legs that absorb the shock of touchdown on rocky ground.",
+      "Astronomers map the cosmic microwave background to measure the age of the universe.",
+      "Robotic probes fly past Jupiter and photograph storms larger than Earth.",
+      "The Moon keeps a record of impacts in craters that never erode without wind or rain.",
+      "Future crews will build habitats from lunar soil and harvest water ice from shadowed craters."
+    ].join(" ")
+  },
+  "music production": {
+    file: "corpus/music_production.txt",
+    label: "music production",
+    text: [
+      "Music production turns raw recordings into finished songs inside a digital audio workstation.",
+      "Producers layer drum machines, synthesizers, and sampled loops beneath a lead vocal.",
+      "Engineers ride faders on a mixing console to balance every track in the mix.",
+      "A compressor tames loud peaks and lifts quiet passages toward the listener.",
+      "Reverb places a dry vocal inside a virtual hall, a plate, or a small room.",
+      "Songwriters sketch chord progressions on a piano before the band learns the parts.",
+      "Session drummers track tight grooves to a click in a treated studio.",
+      "Mastering engineers polish the final mix for radio, streaming, and vinyl.",
+      "Sidechain compression ducks the bass whenever the kick drum hits.",
+      "Producers chop vinyl samples into new hooks with a sampler and a grid of pads.",
+      "A good microphone captures the breath and detail of a quiet performance.",
+      "Automation curves raise the chorus and pull the verse back down.",
+      "Mix engineers carve space for each instrument with careful equalization.",
+      "The bridge strips the drums away and leaves the piano alone with the vocal.",
+      "Home studios treat corners with bass traps and hang panels on the walls.",
+      "Every release passes through loudness checks before it reaches the streaming services."
+    ].join(" ")
+  },
+  "gardening": {
+    file: "corpus/gardening.txt",
+    label: "gardening",
+    text: [
+      "Vegetable gardening rewards patient growers with food from a small patch of ground.",
+      "Gardeners amend tired soil with compost before the first spring planting.",
+      "Tomato seedlings lean toward the light on a bright kitchen windowsill.",
+      "A thick layer of mulch holds moisture in the beds through the dry weeks.",
+      "Raised beds warm faster in spring and drain well after heavy rain.",
+      "Gardeners prune suckers from tomato vines to push energy into the fruit.",
+      "Bees move pollen between squash blossoms on warm June mornings.",
+      "A soaker hose delivers water to the roots without wetting the leaves.",
+      "Compost piles heat up as microbes break down leaves, straw, and kitchen scraps.",
+      "Seed packets list the days to germination and the depth for sowing.",
+      "Gardeners harden off seedlings with a few hours of outdoor air each day.",
+      "Garlic cloves planted in autumn push green shoots through the first thaw.",
+      "Aphids cluster on tender stems until lady beetles find the colony.",
+      "The harvest basket fills with beans, zucchini, and cut flowers by August.",
+      "Cover crops shield bare soil from wind and winter erosion.",
+      "Every gardener keeps notes on frost dates, rainfall, and the beds that produced best."
+    ].join(" ")
+  }
+};
+
+const DEFAULT_CORPUS_KEY = "space exploration";
+
+/* Aliases map a typed topic to a bundled corpus key. Matching is
+ * case-insensitive and ignores surrounding whitespace. */
+const TOPIC_ALIASES = {
+  "space": "space exploration",
+  "space exploration": "space exploration",
+  "astronomy": "space exploration",
+  "music": "music production",
+  "music production": "music production",
+  "audio production": "music production",
+  "gardening": "gardening",
+  "garden": "gardening",
+  "vegetable gardening": "gardening"
+};
+
+function selectCorpus(topic) {
+  const key = (topic || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (Object.prototype.hasOwnProperty.call(TOPIC_ALIASES, key)) {
+    const corpusKey = TOPIC_ALIASES[key];
+    return { corpusKey, corpus: CORPORA[corpusKey], matched: true };
+  }
+  if (Object.prototype.hasOwnProperty.call(CORPORA, key)) {
+    return { corpusKey: key, corpus: CORPORA[key], matched: true };
+  }
+  return {
+    corpusKey: DEFAULT_CORPUS_KEY,
+    corpus: CORPORA[DEFAULT_CORPUS_KEY],
+    matched: false
+  };
+}
 
 const DETERMINERS = new Set(["the", "a", "an", "every", "each", "this", "that"]);
 const ADJECTIVES = new Set([
   "heavy", "controlled", "crewed", "international", "distant", "ancient",
   "narrow", "cryogenic", "rocky", "cosmic", "lunar", "shadowed", "future",
-  "deep", "powerful", "far", "solar", "radio", "space"
+  "deep", "powerful", "far", "solar", "radio", "space",
+  /* v1.1.0: vocabulary for the music production and gardening corpora.
+   * None of these words occur in the space exploration corpus, so the
+   * v1.0.0 space output is unchanged (see tests/golden_web_v100.json). */
+  "digital", "raw", "finished", "lead", "dry", "virtual", "small", "tight",
+  "treated", "final", "sampled", "careful", "good", "new", "quiet", "loud",
+  "thick", "bright", "tired", "patient", "raised", "green", "tender",
+  "bare", "outdoor", "first", "few", "cut"
 ]);
 const VERBS = new Set([
   "sends", "send", "carry", "test", "train", "circles", "run", "grow",
   "watch", "drive", "schedule", "hold", "track", "take", "design", "map",
   "fly", "keeps", "build", "harvest", "copy", "study", "observe", "launch",
   "photograph", "absorb", "measure", "erode", "form", "resolve", "align",
-  "cross", "cannot", "will"
+  "cross", "cannot", "will",
+  /* v1.1.0 additions for the new corpora (absent from the space corpus). */
+  "turns", "layer", "ride", "tames", "lifts", "places", "sketch", "learns",
+  "captures", "ducks", "hits", "chop", "carve", "strips", "treat", "hang",
+  "raise", "pull", "passes", "reaches", "polish", "balance",
+  "rewards", "amend", "lean", "holds", "warm", "drain", "prune", "push",
+  "move", "delivers", "break", "list", "harden", "cluster", "fills",
+  "find", "shield"
 ]);
 const NOUNS = new Set([
   "exploration", "people", "machines", "earth", "planets", "moon", "stars",
@@ -57,7 +162,26 @@ const NOUNS = new Set([
   "system", "landers", "legs", "shock", "touchdown", "astronomers",
   "background", "age", "universe", "probes", "jupiter", "storms", "record",
   "impacts", "craters", "wind", "rain", "habitats", "soil", "water", "ice",
-  "bursts", "heat"
+  "bursts", "heat",
+  /* v1.1.0 additions for the new corpora (absent from the space corpus). */
+  "music", "production", "recordings", "songs", "workstation", "audio",
+  "producers", "drum", "synthesizers", "loops", "vocal", "faders", "console",
+  "compressor", "compression", "peaks", "passages", "listener", "reverb",
+  "hall", "plate", "room", "songwriters", "chord", "progressions", "piano",
+  "band", "parts", "drummers", "grooves", "click", "studio", "studios",
+  "mix", "bass", "kick", "sampler", "samples", "hooks", "grid", "pads",
+  "microphone", "breath", "detail", "performance", "automation", "curves",
+  "chorus", "verse", "instrument", "equalization", "bridge", "drums",
+  "corners", "traps", "panels", "walls", "release", "loudness", "checks",
+  "services", "gardening", "growers", "food", "patch", "gardeners",
+  "compost", "planting", "seedlings", "light", "windowsill", "mulch",
+  "moisture", "beds", "suckers", "vines", "fruit", "bees", "pollen",
+  "squash", "blossoms", "mornings", "hose", "roots", "leaves", "piles",
+  "microbes", "straw", "scraps", "packets", "days", "germination", "depth",
+  "sowing", "air", "hours", "cloves", "autumn", "shoots", "thaw", "aphids",
+  "stems", "beetles", "colony", "basket", "beans", "zucchini", "flowers",
+  "crops", "erosion", "notes", "dates", "rainfall", "cover", "gardener",
+  "tomato", "june", "kitchen"
 ]);
 
 function tagWord(word) {
@@ -143,8 +267,10 @@ function norm(text) {
 }
 
 function generate(topic, seed, count) {
-  const taggedSentences = tokenize(CORPUS);
-  const normCorpus = norm(CORPUS);
+  const selection = selectCorpus(topic);
+  const corpusText = selection.corpus.text;
+  const taggedSentences = tokenize(corpusText);
+  const normCorpus = norm(corpusText);
   /* Keep only phrases whose normalized text occurs in the normalized
    * corpus, so the traceability claim on the page always holds. */
   const nounPhrases = taggedSentences.flatMap(extractNPs)
@@ -159,24 +285,67 @@ function generate(topic, seed, count) {
     const vp = pick(verbPhrases);
     out.push({ np, vp, sentence: np + " " + vp + "." });
   }
-  const title = topic.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-  return { title, sentences: out, npCount: nounPhrases.length, vpCount: verbPhrases.length };
+  const rawTopic = (topic || "").trim();
+  const title = rawTopic
+    ? rawTopic.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    : selection.corpus.label.split(" ")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return {
+    title,
+    sentences: out,
+    npCount: nounPhrases.length,
+    vpCount: verbPhrases.length,
+    corpusKey: selection.corpusKey,
+    corpusFile: selection.corpus.file,
+    corpusLabel: selection.corpus.label,
+    matched: selection.matched
+  };
 }
 
-document.getElementById("generate-btn").addEventListener("click", () => {
+/* Node export for the regression checks; harmless in the browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { CORPORA, selectCorpus, generate, tokenize, extractNPs, extractVPs };
+}
+
+function renderGeneration() {
   const topic = document.getElementById("topic").value.trim() || "space exploration";
   const seed = parseInt(document.getElementById("seed").value, 10) || 0;
   const result = generate(topic, seed, 5);
+  /* The sentences live in #gen-sentences, rebuilt on every click, so a
+   * Generate click always re-renders the sentences block itself. */
+  const note = document.getElementById("corpus-note");
+  if (result.matched) {
+    note.textContent = "Topic \"" + topic + "\" selected the bundled " +
+      result.corpusLabel + " corpus (" + result.corpusFile + ").";
+  } else {
+    note.textContent = "No bundled corpus matches topic \"" + topic +
+      "\", so the default " + result.corpusLabel + " corpus (" +
+      result.corpusFile + ") was used. Bundled topics: space exploration, " +
+      "music production, gardening.";
+  }
   const output = document.getElementById("gen-output");
   let html = "<h3>" + escapeHtml(result.title) + "</h3><p>By Aries Hilton</p>";
+  html += "<div id=\"gen-sentences\">";
   for (const s of result.sentences) {
     html += "<p><span class=\"np\">" + escapeHtml(s.np) + "</span> " +
       "<span class=\"vp\">" + escapeHtml(s.vp) + "</span>.</p>";
   }
+  html += "</div>";
   html += "<p class=\"small\">" + result.npCount + " noun phrases, " +
-    result.vpCount + " verb phrases extracted from the corpus; seed " + seed +
+    result.vpCount + " verb phrases extracted from the " +
+    result.corpusLabel + " corpus; seed " + seed +
     "; every noun phrase and verb phrase above occurs in the source text.</p>";
   output.innerHTML = html;
-});
+  const sourceLine = document.getElementById("source-line");
+  if (sourceLine) {
+    sourceLine.textContent = "Source: the bundled " + result.corpusLabel +
+      " corpus (" + result.corpusFile + "). The Python tool also accepts a " +
+      "--web flag for a key-free DuckDuckGo source and selects among the " +
+      "same bundled corpora by topic.";
+  }
+}
 
-document.getElementById("generate-btn").click();
+if (typeof document !== "undefined" && document.getElementById("generate-btn")) {
+  document.getElementById("generate-btn").addEventListener("click", renderGeneration);
+  renderGeneration();
+}

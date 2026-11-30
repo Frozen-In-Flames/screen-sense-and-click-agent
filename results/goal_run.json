@@ -1,0 +1,101 @@
+{
+ "mode": "goal",
+ "url": "http://127.0.0.1:36415/tests/goal_test_page.html",
+ "execute": true,
+ "topic": "music production",
+ "max_attempts": 3,
+ "goals": [
+  {
+   "statement": "click the save button in the settings panel",
+   "noun_phrases": [
+    "the save button",
+    "the settings panel"
+   ],
+   "verb_phrases": [
+    "click the save button"
+   ],
+   "primary_noun_phrase": "the save button",
+   "criterion": "save",
+   "expect": "Saved"
+  },
+  {
+   "statement": "open the settings panel",
+   "noun_phrases": [
+    "the settings panel"
+   ],
+   "verb_phrases": [
+    "open the settings panel"
+   ],
+   "primary_noun_phrase": "the settings panel",
+   "criterion": "settings",
+   "expect": "Save"
+  }
+ ],
+ "steps": [
+  {
+   "step": "language",
+   "goal": null,
+   "action": "generated text on topic 'music production'",
+   "observed": "5 sentences from local corpus music_production.txt (topic: music production)",
+   "verified": true
+  },
+  {
+   "step": "plan",
+   "goal": null,
+   "action": "parsed goals with the NLTK phrase pipeline and derived the execution order from the goal graph",
+   "observed": "1 edge(s); order [1, 0]",
+   "verified": null
+  },
+  {
+   "step": "open",
+   "goal": null,
+   "action": "opened http://127.0.0.1:36415/tests/goal_test_page.html",
+   "observed": "page loaded",
+   "verified": null
+  },
+  {
+   "step": "act-verify",
+   "goal": 1,
+   "attempt": 1,
+   "action": "moved and clicked 'settings' at [113, 138] through CDP",
+   "observed": "page received click: True; expected text 'Save' found after click: True",
+   "verified": true
+  },
+  {
+   "step": "act-verify",
+   "goal": 0,
+   "attempt": 1,
+   "action": "moved and clicked 'save' at [119, 289] through CDP",
+   "observed": "page received click: True; expected text 'Saved' found after click: True",
+   "verified": true
+  }
+ ],
+ "generated": {
+  "title": "Music Production",
+  "source": "local corpus music_production.txt (topic: music production)",
+  "sentences": [
+   "vinyl samples ride faders.",
+   "Automation curves treat corners.",
+   "synthesizers layer drum machines.",
+   "the streaming services sampled loops.",
+   "A good microphone strips the drums."
+  ],
+  "traceable": true
+ },
+ "graph": {
+  "edges": [
+   {
+    "before": 1,
+    "after": 0,
+    "reason": "shared noun phrase: consumer names it as context, producer targets it",
+    "shared": "the settings panel"
+   }
+  ]
+ },
+ "order": [
+  1,
+  0
+ ],
+ "success": true,
+ "target": "tests/goal_test_page.html served locally"
+}

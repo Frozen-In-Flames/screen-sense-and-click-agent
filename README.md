@@ -1,11 +1,19 @@
 # Screen Sense and Click Agent
 
-A desktop sense-and-act tool: it senses the screen with OCR, finds a
-word, and clicks it. It implements the eight-step see-and-click loop
-from Aries Hilton's Astral Gateway article "Teaching AI To Sense"
-(edition 158, May 9, 2023), fixed where the article's code does not run
-as-is, plus the article's NLTK topic text generator with traceable
-phrase provenance.
+One system, as described in Aries Hilton's Astral Gateway article
+"Teaching AI To Sense" (edition 158, May 9, 2023): from a single topic
+it sources its own inputs, generates language about the topic, sees a
+screen, and touches it, ending in a real mouse move and click. Sense,
+language, and actuation closed in one self-sourcing loop, assembled
+from free off-the-shelf Python libraries, in May 2023, before
+"computer use" existed as a product category. One agent that reads,
+writes, sees, and touches.
+
+The article's code samples were produced with earlier AI tools, and
+the samples as published do not run as-is. The failures are in those
+samples, a degraded copy of the work, not in the method the article
+describes; this build fixes them and reconstructs the method
+faithfully.
 
 Live demo:
 https://frozen-in-flames.github.io/screen-sense-and-click-agent/
@@ -15,28 +23,46 @@ https://frozen-in-flames.github.io/screen-sense-and-click-agent/
 * A topic text generator that recombines noun phrases and verb phrases
   from a source text with NLTK, exactly the article's method. Every
   generated sentence is traceable: its noun phrase and verb phrase both
-  occur in the source text.
+  occur in the source text. The topic selects among three bundled
+  corpora (space exploration, music production, gardening); an
+  unmatched topic falls back to the default corpus and says so.
 * A screen sensor: OCR (Tesseract) reads the text on a screen image and
   finds a criterion word with its bounding box.
 * A click agent: NumPy normalized cross-correlation locates the match
   on the screen, then moves the mouse and clicks with the article's
   parameters (0.5 second ease, left button, one click).
+* A browser driver: the same loop inside a real Chromium (Playwright
+  over CDP). It screenshots the page, runs the same OCR and locator,
+  and moves and clicks through the browser's own input pipeline (CDP
+  mouse events, the channel VM and browser automation uses).
+* Goal mode: given goals, the agent runs the whole chain unsupervised
+  to completion and verifies its own result. The same NLTK phrase
+  pipeline that generates sentences parses each goal into noun phrases
+  (the things) and verb phrases (the actions); goals that share a noun
+  phrase connect in a goal graph, and the agent derives the execution
+  order from the graph, so a goal that opens what another goal needs
+  runs first even when listed second. Comprehension and generation are
+  one mechanism, which is the article's design.
 
 ## What it is not
 
-* It is not the article's code ported verbatim. The article's code does
-  not run as-is; the fixes are listed below and in the module
-  docstrings.
+* It is not the article's code samples ported verbatim. The samples,
+  produced with earlier AI tools, do not run as-is; the fixes are
+  listed below and in the module docstrings.
 * It does not use the Bing Search API or any paid API, and it never
   asks for an API key. The default text source is a bundled local
   corpus; `--web` uses a key-free DuckDuckGo HTML search with
   local-corpus fallback.
-* It does not search the live web for images. The vision half works on
-  a screenshot or a supplied image file.
-* It does not claim consciousness, sentience, or agency. It executes
-  one instructed locate-and-click, and the copy says exactly that.
+* The vision half works on screens it is given: a desktop screenshot,
+  a browser page, or a supplied image file.
+* What it is, stated positively: an unsupervised goal-driven agent
+  that completes the assigned task and verifies its own result. No
+  consciousness is claimed, because none is needed for the claim being
+  made.
 * It does not run unsupervised against a live desktop. Dry run is the
-  default: locate and report, never click.
+  default everywhere: locate and report, never click. Goal mode acts
+  only inside its given goals and page, never types (so it cannot
+  enter credentials), and has no purchase path.
 
 ## Install
 
@@ -88,6 +114,37 @@ PYTHONPATH=src python -m screen_sense act --live --find Settings \
   --click --region 0,0,800,400
 ```
 
+Run the loop inside a real browser instead (Playwright over CDP;
+`playwright` is in requirements.txt, and a Chromium binary must be
+installed, via `playwright install chromium` or an existing
+Playwright browser cache):
+
+```sh
+PYTHONPATH=src python -m screen_sense browse \
+  --url https://example.com --find Settings
+```
+
+Dry run by default; `--click` with `--region X,Y,W,H` (page
+coordinates) clicks for real through CDP mouse events.
+
+Goal mode: parse goals, derive their order, run the chain
+unsupervised, verify each outcome. Goals are given as statements;
+`--expect` (repeatable, in goal order) names text that must be on the
+page after that goal's click. `--topic` runs the language step first.
+Dry run unless `--execute` is passed:
+
+```sh
+PYTHONPATH=src python -m screen_sense goal \
+  --url http://localhost:8000/tests/goal_test_page.html \
+  --goal "click the save button in the settings panel" --expect Saved \
+  --goal "open the settings panel" --expect Save \
+  --topic "music production" --execute
+```
+
+Those two goals are listed in the wrong order on purpose: the goal
+graph derives "open the settings panel" first from the shared noun
+phrase. The recorded run is in `results/goal_run.json`.
+
 ## The eight-step loop
 
 1. Image search: skipped for a local screen image (no Bing image search).
@@ -104,53 +161,77 @@ PYTHONPATH=src python -m screen_sense act --live --find Settings \
 Steps 7 and 8 run only with `--click` and a `--region`; otherwise the
 loop reports where it would have moved and clicked.
 
-## Fixes to the article's code
+## Where the published samples fail, and the fixes
 
-* The article's verb-phrase grammar ends `+$`, which anchors the
+The article's code samples were produced with earlier AI tools; the
+failures below are in those samples, not in the method described.
+
+* The samples' verb-phrase grammar ends `+$`, which anchors the
   phrase to the end of the sentence's tag string. It returns zero verb
   phrases on ordinary prose (verified). The shipped grammar drops the
   `$`: `VP: {<VB.*><NP|PP|CLAUSE>+}`.
-* The article's `generate_text` calls `requests.get` without importing
+* The samples' `generate_text` calls `requests.get` without importing
   `requests`. This build imports what it uses.
-* The article passes raw downloaded bytes to `Image.open`, which needs
+* The samples pass raw downloaded bytes to `Image.open`, which needs
   a file path or a stream. This build loads from a path.
-* The article sets `best_match` to an image URL string and passes it to
+* The samples set `best_match` to an image URL string and pass it to
   `locateOnScreen`, which needs a local image file. Here the match is a
   word with a bounding box, and the template is a crop of that box.
-* The article describes `pytesseract.image_to_string` as "defined
-  earlier" but never defines it. This build uses pytesseract plus
+* The samples describe `pytesseract.image_to_string` as "defined
+  earlier" but never define it. This build uses pytesseract plus
   `image_to_data` so every match carries its bounding box.
-* The article's "space exploration" sample output is pasted factual
+* The samples' "space exploration" sample output is pasted factual
   prose, not output of the NP plus VP recombination. This build's
   outputs are recombined fragments, and the README says so. The sample
   run below is real output of the shipped tool.
-* The article fetches source text from the Bing Search API with a
+* The samples fetch source text from the Bing Search API with a
   subscription key. This build never uses Bing.
 
 ## Verification
 
-18 tests, all passing
-(`PYTHONPATH=src python -m unittest discover -s tests`). The checks
-include negative controls:
+37 tests, all passing
+(`PYTHONPATH=src python -m unittest discover -s tests`), plus the web
+generator regression checks (`node tests/web_generator_check.mjs`).
+The checks include negative controls:
 
 * Generator traceability: for seeds 1 to 5, every output sentence's
-  noun phrase and verb phrase occur in the source text. The corpus
-  yields 77 noun phrases and 20 verb phrases.
+  noun phrase and verb phrase occur in the source text. The space
+  corpus yields 77 noun phrases and 20 verb phrases.
+* Topic selection (the v1.1.0 fix): each bundled topic generates from
+  its own corpus; music sentences differ from space sentences at the
+  same seed; an unmatched topic falls back to the default corpus with
+  the fallback stated. On the web demo, two topics produce different
+  sentence sets, two seeds on one topic produce different selections,
+  and the v1.0.0 recorded space output (seed 7 and 8) is byte-identical
+  after the fix (tests/golden_web_v100.json).
 * OCR check: the synthetic screen image's seeded text is found with
   its bounding box. Recorded run: 6 words read, "Settings" found at
   box (62, 85, 130, 27) with confidence 96.0.
 * Absent-criterion check: a word not on the screen yields no match, no
   click, and exit code 2.
 * Dry-run check: without `--click`, the click path is never called
-  (asserted against the fake screen: 0 moves, 0 clicks).
+  (asserted against the fake screen: 0 moves, 0 clicks). The browser
+  driver dry run likewise records zero page clicks, and goal mode in
+  dry run performs no act step.
 * Decoy check: the template matcher does not match a different image,
   and a template from one screen does not match another.
 * Click safety: a click without `--region`, or with the point outside
   the region, is refused.
+* Goal graph: two connected goals given in the wrong order are
+  reordered from their shared noun phrase; unrelated goals produce no
+  edges and keep their given order (negative control).
+* Goal mode, executed: on the goal test page, both connected goals
+  complete in the derived order and both outcomes verify from a fresh
+  OCR read (the panel's "Save" appears after the open click; "Saved"
+  appears after the save click). Recorded in `results/goal_run.json`.
+* Browser driver, executed: the click run against the demo page is
+  received by the page itself (one recorded page click). Recorded in
+  `results/browser_run.json`: dry run located "Settings" at
+  (350, 1352), score 1.0000, on the demo page as served locally.
 
 `python scripts/reproduce.py` re-runs the generator, the canned-screen
-loop, and the test suite, and fails loudly on any drift from
-`results/recorded_run.json`. See `REPRODUCING.md`.
+loop, the test suite, the web generator checks, and the browser and
+goal records, and fails loudly on any drift. See `REPRODUCING.md`.
 
 Recorded run (seed 7, 5 sentences, criterion "Settings"):
 
@@ -167,10 +248,14 @@ Located at (62, 85), score 1.0000 at threshold 0.9. Would move to
 
 ## Safety
 
-Dry run is the default. A real click needs an explicit `--click` flag
-with a `--region`, and the click point must fall inside that region.
-The tool never runs unsupervised against a live desktop: run it with a
-screen you can see, on a criterion you chose, and watch what it does.
+Dry run is the default everywhere. A real click needs an explicit
+flag (`--click` with a `--region` on the desktop and browser paths,
+`--execute` in goal mode), and the click point must fall inside the
+region or the page. The tool never runs unsupervised against a live
+desktop: run it with a screen you can see, on a criterion you chose,
+and watch what it does. Goal mode is the one unsupervised mode, and it
+is bounded: only the given goals, only the given page, no typing, no
+purchases, and every outcome verified and recorded.
 
 ## Attribution
 

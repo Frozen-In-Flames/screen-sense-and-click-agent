@@ -3,3 +3,4 @@ Pillow>=10.0
 pytesseract>=0.3.10
 numpy>=1.26
 PyAutoGUI>=0.9.54
+playwright>=1.40

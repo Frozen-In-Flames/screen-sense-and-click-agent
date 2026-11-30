@@ -4,9 +4,15 @@ Re-runs, from a clean checkout:
   1. the topic text generator (seed 7, 5 sentences, local corpus),
   2. the canned-screen build plus the eight-step loop in dry-run mode
      on criterion "Settings",
-  3. the full test suite.
+  3. the full test suite,
+  4. the web generator regression checks (node), including the
+     v1.0.0 golden output for the space exploration corpus,
+  5. the browser driver dry run against the demo page and the goal
+     mode run against the goal test page, compared against
+     results/browser_run.json and results/goal_run.json (skipped
+     with a printed note when no Chromium can launch).
 
-Every value is compared against results/recorded_run.json. Any mismatch
+Every value is compared against the recorded runs. Any mismatch
 exits nonzero with the differing field named. Headline numbers are
 printed at the end.
 
@@ -36,6 +42,76 @@ CRITERION = "Settings"
 def fail(field: str, expected, actual) -> None:
     print(f"DRIFT in {field}: expected {expected!r}, got {actual!r}")
     sys.exit(1)
+
+
+def _reproduce_browser() -> str:
+    """Re-run the browser and goal records; return a summary note.
+
+    Returns a skip note when no Chromium can launch in this
+    environment; fails loudly on any drift otherwise.
+    """
+    import functools
+    import http.server
+    import threading
+
+    try:
+        from screen_sense.browser import run_browser_loop, run_goal_mode
+        from screen_sense.goals import parse_goal
+    except Exception as exc:
+        return f"skipped (browser driver unavailable: {exc})"
+
+    handler = functools.partial(
+        http.server.SimpleHTTPRequestHandler, directory=str(ROOT)
+    )
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        recorded_browser = json.loads(
+            (ROOT / "results" / "browser_run.json").read_text(encoding="utf-8")
+        )
+        demo_url = f"http://127.0.0.1:{port}/docs/index.html"
+        try:
+            dry = run_browser_loop(demo_url, CRITERION)
+        except Exception as exc:
+            return f"skipped (chromium cannot launch: {exc})"
+        expected = recorded_browser["dry_run"]
+        if dry.loop.match is None or dry.loop.located is None:
+            fail("browser.match", "a match", None)
+        for field in ("x", "y", "width", "height"):
+            if getattr(dry.loop.located, field) != expected["located"][field]:
+                fail(f"browser.located.{field}", expected["located"][field],
+                     getattr(dry.loop.located, field))
+        if abs(dry.loop.located.score - expected["located"]["score"]) > 0.001:
+            fail("browser.located.score", expected["located"]["score"],
+                 dry.loop.located.score)
+        if list(dry.loop.would_click_at) != expected["would_click_at"]:
+            fail("browser.would_click_at", expected["would_click_at"],
+                 list(dry.loop.would_click_at))
+        if dry.page_clicks != []:
+            fail("browser.dry_run.page_clicks", [], dry.page_clicks)
+
+        recorded_goal = json.loads(
+            (ROOT / "results" / "goal_run.json").read_text(encoding="utf-8")
+        )
+        goal_url = f"http://127.0.0.1:{port}/tests/goal_test_page.html"
+        goals = [
+            parse_goal(g["statement"], expect=g["expect"])
+            for g in recorded_goal["goals"]
+        ]
+        record = run_goal_mode(
+            goal_url, goals, execute=True, topic="music production", seed=7
+        )
+        if record["order"] != recorded_goal["order"]:
+            fail("goal.order", recorded_goal["order"], record["order"])
+        if record["success"] != recorded_goal["success"]:
+            fail("goal.success", recorded_goal["success"], record["success"])
+        return (f"driver dry run located at "
+                f"{dry.loop.located.as_dict()}, goal mode order "
+                f"{record['order']}, success {record['success']}")
+    finally:
+        server.shutdown()
 
 
 def main() -> int:
@@ -102,7 +178,26 @@ def main() -> int:
         print(proc.stderr[-2000:])
         fail("tests", "all passing", f"exit {proc.returncode}")
 
+    # 4. Web generator regression checks (topics, seeds, golden output).
+    node = __import__("shutil").which("node")
+    if node:
+        proc = subprocess.run(
+            [node, str(ROOT / "tests" / "web_generator_check.mjs")],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            print(proc.stdout[-2000:])
+            print(proc.stderr[-2000:])
+            fail("web_generator_check", "all passing", f"exit {proc.returncode}")
+    else:
+        print("note: node not found; web generator checks skipped")
+
+    # 5. Browser driver and goal mode recorded runs.
+    browser_note = _reproduce_browser()
+
     print("Reproduce OK: no drift from results/recorded_run.json")
+    if browser_note:
+        print(f"  browser: {browser_note}")
     print(f"  generator: {len(sentences)} sentences, seed {GENERATOR_SEED}, "
           f"{len(noun_phrases)} noun phrases, {len(verb_phrases)} verb "
           f"phrases, traceable True")

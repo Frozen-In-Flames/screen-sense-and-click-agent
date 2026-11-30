@@ -7,21 +7,24 @@ one noun phrase and one verb phrase at random, and join them into a
 sentence. ``generate_text(topic)`` builds several such sentences under a
 title and a byline.
 
-Fixes applied here, because the article's code does not run as-is
-(see README for the full list):
+The article's code samples were produced with earlier AI tools, and
+the samples as published do not run as-is. Those failures are in the
+samples, a degraded copy of the work, not in the method the article
+describes; this module reconstructs the described method faithfully.
+Fixes applied to the published samples (see README for the full list):
 
-* The article's verb-phrase grammar is ``VP: {<VB.*><NP|PP|CLAUSE>+$}``.
+* The samples' verb-phrase grammar is ``VP: {<VB.*><NP|PP|CLAUSE>+$}``.
   The trailing ``$`` anchors the phrase to the end of the sentence's tag
   string, so the parser returns zero verb phrases on ordinary prose
   (verified: 0 VPs on a four-sentence test corpus). The shipped grammar
   drops the ``$``: ``VP: {<VB.*><NP|PP|CLAUSE>+}``.
-* The article's ``generate_text`` calls ``requests.get`` without
+* The samples' ``generate_text`` calls ``requests.get`` without
   importing ``requests``. This module imports what it uses.
-* The article fetches its source text from the Bing Search API with a
+* The samples fetch source text from the Bing Search API with a
   subscription key. This build never uses Bing and never asks for a key:
   the default source is a bundled local corpus, and ``--web`` uses a
   key-free DuckDuckGo HTML search with local-corpus fallback.
-* The article's byline is "Zara Bing and Aries Hilton". This build
+* The samples' byline is "Zara Bing and Aries Hilton". This build
   attributes generated text to Aries Hilton only; "Zara Bing" appears
   solely as source attribution in the README, where the article credits
   "Aries Hilton and Zara Bing".
@@ -55,7 +58,41 @@ GRAMMAR = "\n".join([NP_GRAMMAR, VP_GRAMMAR])
 
 BYLINE = "Aries Hilton"
 
-DEFAULT_CORPUS = Path(__file__).resolve().parents[2] / "corpus" / "space_exploration.txt"
+CORPUS_DIR = Path(__file__).resolve().parents[2] / "corpus"
+DEFAULT_CORPUS = CORPUS_DIR / "space_exploration.txt"
+
+# Bundled corpora, selected by topic. v1.0.0 always used the space
+# exploration corpus whatever the topic said (the same defect Aries
+# Hilton reported on the web demo); v1.1.0 selects by topic, and an
+# unmatched topic falls back to the default with the fallback stated
+# in the returned source kind, never a silent swap.
+TOPIC_CORPORA = {
+    "space exploration": "space_exploration.txt",
+    "music production": "music_production.txt",
+    "gardening": "gardening.txt",
+}
+TOPIC_ALIASES = {
+    "space": "space exploration",
+    "astronomy": "space exploration",
+    "music": "music production",
+    "audio production": "music production",
+    "garden": "gardening",
+    "vegetable gardening": "gardening",
+}
+DEFAULT_TOPIC = "space exploration"
+
+
+def corpus_for_topic(topic: str) -> tuple[Path, str, bool]:
+    """Map ``topic`` to a bundled corpus file.
+
+    Returns (path, canonical_topic, matched). ``matched`` is False when
+    no bundled corpus matches and the default corpus is returned.
+    """
+    key = " ".join(topic.lower().split())
+    canonical = TOPIC_ALIASES.get(key, key)
+    if canonical in TOPIC_CORPORA:
+        return CORPUS_DIR / TOPIC_CORPORA[canonical], canonical, True
+    return DEFAULT_CORPUS, DEFAULT_TOPIC, False
 
 
 @dataclass
@@ -215,11 +252,19 @@ def source_text_for_topic(topic: str, use_web: bool) -> tuple[str, str]:
     """Return (source_text, source_kind) for ``topic``.
 
     ``source_kind`` is "web" when the DuckDuckGo search supplied the
-    text, else "local corpus". Web failure falls back to the corpus.
+    text, else it names the bundled corpus the topic selected. An
+    unmatched topic falls back to the default corpus and the returned
+    kind says so explicitly. Web failure falls back to the corpus.
     """
     if use_web:
         try:
             return fetch_web_source(topic), "web"
         except RuntimeError:
             pass
-    return load_corpus(), "local corpus"
+    path, canonical, matched = corpus_for_topic(topic)
+    if matched:
+        return load_corpus(path), f"local corpus {path.name} (topic: {canonical})"
+    return load_corpus(path), (
+        f"local corpus {path.name} (fallback: no bundled corpus matches "
+        f"topic {topic!r}; default {canonical})"
+    )

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goal Test Page</title>
+<style>
+  body { font-family: sans-serif; margin: 40px; background: #ffffff; color: #111; }
+  button { font-size: 24px; padding: 12px 28px; margin: 10px 0; cursor: pointer; }
+  #panel { border: 2px solid #333; padding: 20px; width: 420px; display: none; }
+  #panel h2 { margin-top: 0; font-size: 28px; }
+  #status { font-size: 22px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>Goal Test Page</h1>
+<button id="settings-btn" onclick="document.getElementById('panel').style.display='block'">Settings</button>
+<div id="panel">
+  <h2>Settings Panel</h2>
+  <button id="save-btn" onclick="document.getElementById('status').textContent='Saved'">Save</button>
+</div>
+<p id="status">Not saved yet</p>
+</body>
+</html>

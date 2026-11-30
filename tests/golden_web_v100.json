@@ -1,0 +1,19 @@
+{
+ "comment": "Golden output of the v1.0.0 browser generator (docs/generator.js at v1.0.0) for the space exploration corpus. The v1.1.0 fix must not change these: topic selection was broken, phrase extraction was not.",
+ "space_seed7": [
+  "Space exploration study the planets the Moon and the distant stars.",
+  "water ice from absorb the shock of touchdown on rocky ground.",
+  "launches around resolve through the atmosphere.",
+  "the surface of Mars and circles Earth every ninety minutes while crews.",
+  "the planets map the cosmic microwave background to."
+ ],
+ "space_seed8": [
+  "every crewed flight cross the solar system.",
+  "crystals in orbit absorb the shock of touchdown on rocky ground.",
+  "cryogenic propellants at temperatures send back photographs of ancient riverbeds.",
+  "Robotic probes circles Earth every ninety minutes while crews.",
+  "Mission planners study the planets the Moon and the distant stars."
+ ],
+ "space_np_count": 64,
+ "space_vp_count": 29
+}

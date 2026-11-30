@@ -29,6 +29,10 @@ The proposition release. Edition 158 (May 9, 2023) describes one system: from a 
 
 The demo page's in-page run uses the recorded sense and locate values (a static page carries no OCR engine) and moves a page cursor, not the visitor's physical mouse; both are labeled on the page. The Python browser driver and goal mode are the real actuation. Goal mode clicks located words only: it does not type, fill forms, or navigate beyond the given page. The browser tests skip with a stated reason only when no Chromium can launch in the environment; in this build's environment they ran.
 
+## Post-release fix (same day)
+
+The mandatory user-level verification caught one more defect before these notes were finalized: on the demo page, the browser tagger did not treat "open" and "click" as verbs, so the goal graph rendered the given (wrong) order while claiming to derive it. Fixed in commit `e4eb4aa` (the Python pipeline parsed both goals correctly all along). The verification observations: before the fix's Generate test, the default render showed the five v1.0.0 space sentences; after setting the topic to "Music Production" and clicking Generate, the sentences were music corpus sentences and the on-page note named the music corpus; the loop run ended with the click landing on "Settings" and the target confirming receipt, with the goal graph deriving "open the settings panel" before "click the save button in the settings panel".
+
 ## Licence
 
 Apache-2.0.

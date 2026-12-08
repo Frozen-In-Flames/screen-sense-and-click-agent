@@ -1,0 +1,57 @@
+{
+  "run": "live_desktop_run",
+  "date": "2026-12-08",
+  "environment": "Xvfb virtual desktop (X server :99, 1280x800x24), target a local Tk window with a Settings button; the agent ran with no human in the loop. Screenshots, OCR, and mouse events are the shipped PyAutoGUI backend against the live X display; the click is a real XTest event and the target application responded to it.",
+  "command": "screen-sense act --live --find Settings --click --region 100,100,640,400",
+  "result": {
+    "criterion": "Settings",
+    "ocr_text": "System Control Panel Settings Opened Settings",
+    "match": {
+      "text": "Settings",
+      "x": 328,
+      "y": 212,
+      "width": 88,
+      "height": 23,
+      "confidence": 96.0,
+      "center": [
+        372,
+        223
+      ]
+    },
+    "located": {
+      "x": 328,
+      "y": 212,
+      "width": 88,
+      "height": 23,
+      "score": 1.0,
+      "center": [
+        372,
+        223
+      ]
+    },
+    "clicked": true,
+    "would_move_to": [
+      372,
+      223
+    ],
+    "would_click_at": [
+      372,
+      223
+    ],
+    "steps": [
+      "1. image search: skipped (local screen image supplied)",
+      "2. download: skipped (local screen image supplied)",
+      "3. loaded screen image /tmp/tmpsqpyvwu2.png (1280x800)",
+      "4. OCR read 6 words",
+      "5. best match 'Settings' at box (328, 212, 88, 23)",
+      "6. located at (328, 212) score 1.0000 (threshold 0.9)",
+      "7. moved to (372, 223) in 0.5s",
+      "8. clicked left button, 1 click"
+    ]
+  },
+  "ground_truth": "The target application wrote its click marker file when the button fired, and a follow-up sense pass on the live desktop matched the changed label 'Opened' at box (427, 212, 84, 23).",
+  "screenshots": [
+    "results/live_desktop_before.png",
+    "results/live_desktop_after.png"
+  ]
+}

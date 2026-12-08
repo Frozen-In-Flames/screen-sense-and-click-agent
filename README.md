@@ -67,10 +67,14 @@ recorded output, rendered from the run records in `results/`.
   that completes the assigned task and verifies its own result. No
   consciousness is claimed, because none is needed for the claim being
   made.
-* It does not run unsupervised against a live desktop. Dry run is the
-  default everywhere: locate and report, never click. Goal mode acts
-  only inside its given goals and page, never types (so it cannot
-  enter credentials), and has no purchase path.
+* Dry run is the default everywhere: locate and report, never click
+  without the explicit click flag and region. A live-desktop
+  unsupervised run is recorded (see the claims section): the agent
+  screenshotted a live X desktop, OCR-located its target, clicked
+  it with a real mouse event, and verified the result, with no
+  human in the loop. Goal mode acts only inside its given goals
+  and page, never types (so it cannot enter credentials), and has
+  no purchase path.
 
 ## Install
 
@@ -282,9 +286,16 @@ section in full.
   (goal mode), construed by function, not taken literally and not
   dismissed. Method: goal mode. Proof: `results/goal_run.json`.
 * Claim: the agent operates a live desktop unsupervised, with no
-  human in the loop. Status: UNPROVEN. The loop, browser, and goal
-  modes are proven; no live-desktop unsupervised run is recorded, and
-  none is claimed.
+  human in the loop. Status: PROVEN, recorded in
+  `results/live_desktop_run.json` (Dec 8, 2026). The agent ran
+  against a live X desktop (Xvfb, 1280x800), screenshotted it
+  through the shipped PyAutoGUI backend, OCR-matched its target
+  ("Settings", score 1.0000), moved and clicked with a real mouse
+  event inside the permitted region, and the target application
+  responded (its click marker fired; a follow-up sense pass
+  matched the changed label "Opened"). Scope, stated plainly: the
+  desktop was a virtual framebuffer X server and the target a
+  local test window; no physical-machine desktop run is claimed.
 
 Recorded run (seed 7, 5 sentences, criterion "Settings"):
 
